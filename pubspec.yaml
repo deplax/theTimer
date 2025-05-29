@@ -1,0 +1,31 @@
+name: the_timer
+description: "간단한 타이머 애플리케이션"
+# private package
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.6.2 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.1              # 상태 관리
+  shared_preferences: ^2.0.15   # 로컬 저장
+  window_manager: ^0.4.3        # 창 스타일 제어
+  tray_manager: ^0.2.0          # 시스템 트레이 아이콘
+  system_tray: ^2.0.3           # 상단 상태바(트레이)
+  flutter_acrylic: ^1.1.4       # 창 Acrylic 효과
+  cupertino_icons: ^1.0.8       # iOS 스타일 아이콘
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icon/
