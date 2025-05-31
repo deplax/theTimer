@@ -1,84 +1,56 @@
 class TimerModel {
-  DateTime? endTime;
+  DateTime? targetTime;
   Duration? duration;
   bool isRunning;
   bool isPaused;
-  
+  bool isCompleted;
+
   TimerModel({
-    this.endTime,
+    this.targetTime,
     this.duration,
     this.isRunning = false,
     this.isPaused = false,
+    this.isCompleted = false,
   });
-  
-  // 남은 시간 계산
-  Duration get remainingTime {
-    if (endTime == null) return Duration.zero;
-    final now = DateTime.now();
-    if (now.isAfter(endTime!)) return Duration.zero;
-    return endTime!.difference(now);
-  }
-  
-  // 타이머가 완료되었는지 확인
-  bool get isCompleted {
-    return endTime != null && DateTime.now().isAfter(endTime!);
-  }
-  
-  // JSON 직렬화
+
+  bool get hasTimer => targetTime != null || duration != null;
+
   Map<String, dynamic> toJson() {
     return {
-      'endTime': endTime?.millisecondsSinceEpoch,
+      'targetTime': targetTime?.millisecondsSinceEpoch,
       'duration': duration?.inSeconds,
       'isRunning': isRunning,
       'isPaused': isPaused,
+      'isCompleted': isCompleted,
     };
   }
-  
-  // JSON 역직렬화
+
   factory TimerModel.fromJson(Map<String, dynamic> json) {
     return TimerModel(
-      endTime: json['endTime'] != null 
-          ? DateTime.fromMillisecondsSinceEpoch(json['endTime']) 
+      targetTime: json['targetTime'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(json['targetTime'])
           : null,
-      duration: json['duration'] != null 
-          ? Duration(seconds: json['duration']) 
+      duration: json['duration'] != null
+          ? Duration(seconds: json['duration'])
           : null,
       isRunning: json['isRunning'] ?? false,
       isPaused: json['isPaused'] ?? false,
+      isCompleted: json['isCompleted'] ?? false,
     );
   }
-  
-  // 타이머 설정
-  void setTimer(Duration duration) {
-    this.duration = duration;
-    endTime = DateTime.now().add(duration);
-    isRunning = true;
-    isPaused = false;
-  }
-  
-  // 타이머 일시정지
-  void pause() {
-    if (isRunning && !isPaused) {
-      duration = remainingTime;
-      isPaused = true;
-      isRunning = false;
+
+  // 남은 시간 계산
+  Duration? getRemainingDuration() {
+    if (targetTime != null) {
+      final now = DateTime.now();
+      if (targetTime!.isAfter(now)) {
+        return targetTime!.difference(now);
+      } else {
+        return Duration.zero;
+      }
+    } else if (duration != null) {
+      return duration;
     }
-  }
-  
-  // 타이머 재개
-  void resume() {
-    if (isPaused && duration != null) {
-      endTime = DateTime.now().add(duration!);
-      isPaused = false;
-      isRunning = true;
-    }
-  }
-  
-  // 타이머 리셋
-  void reset() {
-    endTime = null;
-    duration = null;
-    isRunning = false;
-    isPaused = false;
+    return null;
   }
 }

@@ -1,111 +1,226 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../domain/timer_model.dart';
-import '../utils/timer_parser.dart';
-import 'storage_service.dart';
+import 'notification_service.dart';
+import 'tray_service.dart';
+import '../utils/time_parser.dart';
 
 class TimerService extends ChangeNotifier {
-  final StorageService _storageService;
+  final NotificationService _notificationService;
+  final TrayService _trayService;
   TimerModel _timer = TimerModel();
-  Timer? _tickTimer;
-  bool _isAlwaysOnTop = false;
-  
-  TimerService(this._storageService) {
-    _loadTimerState();
-    _startTicking();
-  }
-  
+  Timer? _countdownTimer;
+  final String _timerKey = 'timer_data';
+  bool _alwaysOnTop = false;
+
+  TimerService(this._notificationService, this._trayService);
+
   TimerModel get timer => _timer;
-  bool get isAlwaysOnTop => _isAlwaysOnTop;
-  
-  // 타이머 상태를 불러옴
-  Future<void> _loadTimerState() async {
-    final savedTimer = await _storageService.loadTimer();
-    if (savedTimer != null) {
-      _timer = savedTimer;
-      // 앱이 다시 시작될 때 타이머가 실행 중이었다면 재개
-      if (_timer.isRunning && !_timer.isPaused) {
-        // 종료 시간이 이미 지났다면 타이머 리셋
-        if (_timer.isCompleted) {
-          _timer.reset();
-        }
-      }
-      notifyListeners();
+
+  bool get alwaysOnTop => _alwaysOnTop;
+
+  bool get isRunning => _timer.isRunning;
+
+  bool get isPaused => _timer.isPaused;
+
+  bool get isCompleted => _timer.isCompleted;
+
+  bool get hasTimer => _timer.hasTimer;
+
+  // 타이머 상태를 형식화된 문자열로 반환
+  String getFormattedTime() {
+    final remaining = _timer.getRemainingDuration();
+    if (remaining == null) {
+      return "00:00";
     }
-    
-    // 항상 위 설정 불러오기
-    _isAlwaysOnTop = await _storageService.loadAlwaysOnTop() ?? false;
+
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes.remainder(60);
+
+    return "${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}";
   }
-  
-  // 주기적으로 타이머 상태 업데이트
-  void _startTicking() {
-    _tickTimer = Timer.periodic(Duration(seconds: 1), (timer) {
-      if (_timer.isRunning && !_timer.isPaused) {
+
+  // 항상 위 설정 토글
+  void toggleAlwaysOnTop() {
+    _alwaysOnTop = !_alwaysOnTop;
+    notifyListeners();
+  }
+
+  // 타이머 시작
+  void startTimer(String input) {
+    if (_countdownTimer != null) {
+      _countdownTimer!.cancel();
+    }
+
+    _timer = _parseTimerInput(input);
+    _timer.isRunning = true;
+    _timer.isPaused = false;
+    _timer.isCompleted = false;
+
+    _startCountdown();
+    _updateTray();
+    saveTimerState();
+    notifyListeners();
+  }
+
+  // 타이머 입력 파싱
+  TimerModel _parseTimerInput(String input) {
+    final dateTime = TimeParser.parseTimeToDateTime(input);
+    if (dateTime != null) {
+      return TimerModel(targetTime: dateTime);
+    }
+    final duration = TimeParser.parseDurationString(input);
+    if (duration != null) {
+      return TimerModel(targetTime: DateTime.now().add(duration), duration: duration);
+    }
+    return TimerModel();
+  }
+
+  // 타이머 일시정지/재개
+  void togglePause() {
+    if (!_timer.hasTimer) return;
+
+    if (_timer.isPaused) {
+      // 일시정지 해제
+      _timer.isPaused = false;
+
+      // 타겟 시간 재조정
+      if (_timer.duration != null) {
+        _timer.targetTime = DateTime.now().add(_timer.duration!);
+      }
+
+      _startCountdown();
+    } else {
+      // 일시정지
+      _timer.isPaused = true;
+
+      // 현재 남은 시간 저장
+      if (_timer.targetTime != null) {
+        _timer.duration = _timer.targetTime!.difference(DateTime.now());
+      }
+
+      if (_countdownTimer != null) {
+        _countdownTimer!.cancel();
+      }
+    }
+
+    _updateTray();
+    saveTimerState();
+    notifyListeners();
+  }
+
+  // 타이머 삭제
+  void deleteTimer() {
+    if (_countdownTimer != null) {
+      _countdownTimer!.cancel();
+    }
+
+    _timer = TimerModel();
+    _updateTray();
+    saveTimerState();
+    notifyListeners();
+  }
+
+  // 카운트다운 시작
+  void _startCountdown() {
+    if (_countdownTimer != null) {
+      _countdownTimer!.cancel();
+    }
+
+    // 1초마다 타이머 업데이트
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_timer.targetTime == null) {
+        timer.cancel();
+        return;
+      }
+
+      final now = DateTime.now();
+      if (_timer.targetTime!.isBefore(now)) {
+        _timerCompleted();
+        timer.cancel();
+      } else {
+        _updateTray();
         notifyListeners();
-        
-        // 타이머가 완료되었는지 확인
-        if (_timer.isCompleted) {
-          // 타이머 완료 처리
-          _onTimerCompleted();
-        }
-        
-        // 타이머 상태 저장
-        _saveTimerState();
       }
     });
   }
-  
+
   // 타이머 완료 처리
-  void _onTimerCompleted() {
+  void _timerCompleted() {
     _timer.isRunning = false;
+    _timer.isCompleted = true;
+    _notificationService.showNotification('타이머 완료', '설정한 타이머가 완료되었습니다.');
+    _updateTray();
+    saveTimerState();
     notifyListeners();
   }
-  
+
+  // 트레이 아이콘 업데이트
+  void _updateTray() {
+    final timeString = getFormattedTime();
+    _trayService.updateTitle(timeString);
+  }
+
   // 타이머 상태 저장
-  Future<void> _saveTimerState() async {
-    await _storageService.saveTimer(_timer);
+  Future<void> saveTimerState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final timerJson = _timer.toJson();
+    await prefs.setString(_timerKey, timerJson.toString());
   }
-  
-  // 타이머 입력 처리
-  Future<bool> setTimerFromInput(String input) async {
-    final Duration? duration = TimerParser.parse(input);
-    if (duration != null) {
-      _timer.setTimer(duration);
-      await _saveTimerState();
-      notifyListeners();
-      return true;
+
+  // 타이머 상태 로드
+  Future<void> loadTimerState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final timerStr = prefs.getString(_timerKey);
+
+    if (timerStr != null && timerStr.isNotEmpty) {
+      try {
+        Map<String, dynamic> timerJson = {};
+        // JSON 문자열 파싱 로직
+        final trimmed = timerStr.substring(1, timerStr.length - 1);
+        final pairs = trimmed.split(',');
+
+        for (var pair in pairs) {
+          final keyValue = pair.split(':');
+          if (keyValue.length == 2) {
+            final key = keyValue[0].trim().replaceAll("'", "");
+            final value = keyValue[1].trim();
+
+            if (key == 'targetTime' || key == 'duration') {
+              if (value != 'null') {
+                timerJson[key] = int.parse(value);
+              } else {
+                timerJson[key] = null;
+              }
+            } else {
+              timerJson[key] = value == 'true';
+            }
+          }
+        }
+
+        _timer = TimerModel.fromJson(timerJson);
+
+        // 앱 재시작 시 타이머가 실행 중이었다면 다시 시작
+        if (_timer.isRunning && !_timer.isPaused) {
+          _startCountdown();
+        }
+
+        _updateTray();
+        notifyListeners();
+      } catch (e) {
+        print('타이머 상태 로드 오류: $e');
+      }
     }
-    return false;
   }
-  
-  // 타이머 토글 (일시정지/재개)
-  Future<void> toggleTimer() async {
-    if (_timer.isRunning && !_timer.isPaused) {
-      _timer.pause();
-    } else if (_timer.isPaused) {
-      _timer.resume();
-    }
-    await _saveTimerState();
-    notifyListeners();
-  }
-  
-  // 타이머 삭제
-  Future<void> resetTimer() async {
-    _timer.reset();
-    await _saveTimerState();
-    notifyListeners();
-  }
-  
-  // 항상 위 설정 토글
-  Future<void> toggleAlwaysOnTop() async {
-    _isAlwaysOnTop = !_isAlwaysOnTop;
-    await _storageService.saveAlwaysOnTop(_isAlwaysOnTop);
-    notifyListeners();
-  }
-  
+
   @override
   void dispose() {
-    _tickTimer?.cancel();
+    if (_countdownTimer != null) {
+      _countdownTimer!.cancel();
+    }
     super.dispose();
   }
 }

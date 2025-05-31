@@ -3,36 +3,39 @@ import 'package:provider/provider.dart';
 import '../../services/timer_service.dart';
 
 class TimerControls extends StatelessWidget {
-  const TimerControls({Key? key}) : super(key: key);
+  const TimerControls({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Consumer<TimerService>(
       builder: (context, timerService, child) {
-        final timer = timerService.timer;
-        final hasTimer = timer.endTime != null;
+        if (!timerService.hasTimer) {
+          return const SizedBox.shrink();
+        }
         
         return Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            if (hasTimer) ...[
-              IconButton(
-                icon: Icon(
-                  timer.isRunning && !timer.isPaused
-                      ? Icons.pause
-                      : Icons.play_arrow,
-                  color: Colors.white,
-                ),
-                onPressed: () => timerService.toggleTimer(),
-                tooltip: timer.isRunning && !timer.isPaused ? '일시정지' : '시작',
+            // 일시정지/재개 버튼
+            IconButton(
+              icon: Icon(
+                timerService.isPaused ? Icons.play_arrow : Icons.pause,
+                color: Colors.white,
               ),
-              SizedBox(width: 8),
-              IconButton(
-                icon: Icon(Icons.delete_outline, color: Colors.white),
-                onPressed: () => timerService.resetTimer(),
-                tooltip: '타이머 삭제',
+              onPressed: () {
+                timerService.togglePause();
+              },
+            ),
+            // 삭제 버튼
+            IconButton(
+              icon: const Icon(
+                Icons.delete,
+                color: Colors.white,
               ),
-            ],
+              onPressed: () {
+                timerService.deleteTimer();
+              },
+            ),
           ],
         );
       },

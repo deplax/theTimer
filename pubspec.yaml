@@ -11,21 +11,20 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  provider: ^6.1.1              # 상태 관리
-  shared_preferences: ^2.0.15   # 로컬 저장
-  window_manager: ^0.4.3        # 창 스타일 제어
-  tray_manager: ^0.2.0          # 시스템 트레이 아이콘
-  system_tray: ^2.0.3           # 상단 상태바(트레이)
-  flutter_acrylic: ^1.1.4       # 창 Acrylic 효과
-  cupertino_icons: ^1.0.8       # iOS 스타일 아이콘
+  provider: ^6.1.1
+  shared_preferences: ^2.2.2
+  window_manager: ^0.3.7
+  tray_manager: ^0.2.0
+  flutter_local_notifications: ^16.1.0
+  intl: ^0.19.0
+  uuid: ^3.0.7
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
-
   assets:
-    - assets/icon/
+    - assets/icon.png
