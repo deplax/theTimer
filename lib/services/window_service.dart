@@ -33,6 +33,7 @@ class WindowService with WindowListener {
     await windowManager.setTitle('타이머');
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.setResizable(true);
+    await windowManager.setMovable(false);
     await windowManager.setPreventClose(true);
     await windowManager.show();
   }

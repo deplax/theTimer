@@ -1,6 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui';
 
 import '../../services/timer_service.dart';
 import '../widgets/always_on_top_toggle.dart';
@@ -26,26 +27,19 @@ class TimerScreen extends StatelessWidget {
                 color: Colors.transparent,
                 child: Column(
                   children: [
-                    // 드래그 가능한 타이틀바 영역
-                    GestureDetector(
-                      onPanStart: (details) {
-                        // 드래그 시작
-                      },
-                      child: Container(
-                        height: 30,
-                        color: Colors.transparent,
-                        child: Row(
-                          children: [
-                            // 커스텀 traffic light 버튼 제거
-                            const Spacer(),
-                            Row(
-                              children: [
-                                const AlwaysOnTopToggle(),
-                              ],
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                        ),
+                    Container(
+                      height: 30,
+                      color: Colors.transparent,
+                      child: const Row(
+                        children: [
+                          Spacer(),
+                          Row(
+                            children: [
+                              AlwaysOnTopToggle(),
+                            ],
+                          ),
+                          SizedBox(width: 8),
+                        ],
                       ),
                     ),
 
