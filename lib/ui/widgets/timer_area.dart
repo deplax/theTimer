@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:the_timer/services/timer_service.dart';
-import 'timer_display.dart';
+
 import 'timer_controls.dart';
+import 'timer_display.dart';
 
 class TimerArea extends StatefulWidget {
-  const TimerArea({Key? key}) : super(key: key);
+  const TimerArea({super.key});
 
   @override
-  _TimerAreaState createState() => _TimerAreaState();
+  State<TimerArea> createState() => TimerAreaState();
 }
 
-class _TimerAreaState extends State<TimerArea> {
+class TimerAreaState extends State<TimerArea> {
   bool _controlsVisible = false;
 
   @override

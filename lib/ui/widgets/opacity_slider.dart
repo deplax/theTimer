@@ -5,10 +5,10 @@ class OpacitySlider extends StatefulWidget {
   const OpacitySlider({super.key});
 
   @override
-  _OpacitySliderState createState() => _OpacitySliderState();
+  State<OpacitySlider> createState() => OpacitySliderState();
 }
 
-class _OpacitySliderState extends State<OpacitySlider> {
+class OpacitySliderState extends State<OpacitySlider> {
   double _opacity = 1.0;
 
   @override

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
+import 'package:provider/provider.dart';
 
 import 'services/notification_service.dart';
 import 'services/timer_service.dart';
@@ -51,7 +51,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '타이머 앱',
+      title: 'The Timer',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primarySwatch: Colors.blue,

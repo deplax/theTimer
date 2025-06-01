@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:window_manager/window_manager.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../services/timer_service.dart';
 import 'always_on_top_toggle.dart';
@@ -8,6 +8,7 @@ import 'opacity_slider.dart';
 
 class TitleBar extends StatelessWidget {
   final GlobalKey sliderKey;
+
   const TitleBar({required this.sliderKey, Key? key}) : super(key: key);
 
   @override

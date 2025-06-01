@@ -5,18 +5,18 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../services/timer_service.dart';
-import '../widgets/title_bar.dart';
-import '../widgets/timer_input.dart';
 import '../widgets/timer_area.dart';
+import '../widgets/timer_input.dart';
+import '../widgets/title_bar.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
 
   @override
-  _TimerScreenState createState() => _TimerScreenState();
+  TimerScreenState createState() => TimerScreenState();
 }
 
-class _TimerScreenState extends State<TimerScreen> {
+class TimerScreenState extends State<TimerScreen> {
   final GlobalKey _sliderKey = GlobalKey();
 
   @override
@@ -37,10 +37,10 @@ class _TimerScreenState extends State<TimerScreen> {
                   child: Column(
                     children: [
                       TitleBar(sliderKey: _sliderKey),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 16.0, vertical: 2.0),
-                        child: const TimerInput(),
+                        child: TimerInput(),
                       ),
                       const Expanded(child: TimerArea()),
                     ],

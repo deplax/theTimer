@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../services/timer_service.dart';
 import '../../services/window_service.dart';
 
@@ -16,7 +17,8 @@ class AlwaysOnTopToggle extends StatelessWidget {
             isPinned ? Icons.push_pin : Icons.push_pin_outlined,
             color: Colors.white70,
           ),
-          tooltip: isPinned ? 'Always on top (Pinned)' : 'Always on top (Unpinned)',
+          tooltip:
+              isPinned ? 'Always on top (Pinned)' : 'Always on top (Unpinned)',
           onPressed: () {
             final newValue = !isPinned;
             timerService.toggleAlwaysOnTop();

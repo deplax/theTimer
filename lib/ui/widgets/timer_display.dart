@@ -1,6 +1,8 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:math';
+
 import '../../services/timer_service.dart';
 
 const double _timerFontScaleFactor = 0.8; // 창 크기에 대한 폰트 크기 비율

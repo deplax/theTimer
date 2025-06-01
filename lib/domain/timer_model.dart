@@ -30,9 +30,8 @@ class TimerModel {
       targetTime: json['targetTime'] != null
           ? DateTime.fromMillisecondsSinceEpoch(json['targetTime'])
           : null,
-      duration: json['duration'] != null
-          ? Duration(seconds: json['duration'])
-          : null,
+      duration:
+          json['duration'] != null ? Duration(seconds: json['duration']) : null,
       isRunning: json['isRunning'] ?? false,
       isPaused: json['isPaused'] ?? false,
       isCompleted: json['isCompleted'] ?? false,

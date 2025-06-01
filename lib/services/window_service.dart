@@ -7,7 +7,7 @@ class WindowService with WindowListener {
   static const String _windowPosYKey = 'window_pos_y';
   static const String _windowWidthKey = 'window_width';
   static const String _windowHeightKey = 'window_height';
-  
+
   // 기본 창 크기 (16:9 비율)
   static const double _defaultWidth = 400;
   static const double _defaultHeight = 225; // 16:9 비율에 맞는 높이
@@ -18,7 +18,7 @@ class WindowService with WindowListener {
 
   Future<void> initialize() async {
     await windowManager.ensureInitialized();
-    
+
     // 저장된 창 위치와 크기 불러오기
     final prefs = await SharedPreferences.getInstance();
     final double posX = prefs.getDouble(_windowPosXKey) ?? 100;
@@ -28,8 +28,9 @@ class WindowService with WindowListener {
 
     await windowManager.setSize(Size(width, height));
     await windowManager.setPosition(Offset(posX, posY));
-    
-    await windowManager.setMinimumSize(const Size(320, 180)); // 최소 크기도 16:9 비율 유지
+
+    await windowManager
+        .setMinimumSize(const Size(320, 180)); // 최소 크기도 16:9 비율 유지
     await windowManager.setTitle('타이머');
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.setResizable(true);
@@ -62,7 +63,7 @@ class WindowService with WindowListener {
     final prefs = await SharedPreferences.getInstance();
     final position = await windowManager.getPosition();
     final size = await windowManager.getSize();
-    
+
     await prefs.setDouble(_windowPosXKey, position.dx);
     await prefs.setDouble(_windowPosYKey, position.dy);
     await prefs.setDouble(_windowWidthKey, size.width);

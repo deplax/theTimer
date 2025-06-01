@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+
 import '../../services/timer_service.dart';
 
 class TimerInput extends StatefulWidget {
@@ -29,12 +30,9 @@ class _TimerInputState extends State<TimerInput> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.deferToChild,
-      onTap: () {
-        windowManager.focus();
-        _focusNode.requestFocus();
-      },
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => windowManager.focus(),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
         height: 36,
@@ -63,7 +61,8 @@ class _TimerInputState extends State<TimerInput> {
             ),
             contentPadding: const EdgeInsets.only(top: 8, bottom: 4),
             suffixIcon: IconButton(
-              icon: const Icon(Icons.arrow_forward, color: Colors.white54, size: 20),
+              icon: const Icon(Icons.arrow_forward,
+                  color: Colors.white54, size: 20),
               onPressed: () {
                 if (_controller.text.isNotEmpty) {
                   context.read<TimerService>().startTimer(_controller.text);

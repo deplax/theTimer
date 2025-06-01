@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/timer_model.dart';
+import '../utils/time_parser.dart';
 import 'notification_service.dart';
 import 'tray_service.dart';
-import '../utils/time_parser.dart';
 
 class TimerService extends ChangeNotifier {
   final NotificationService _notificationService;
@@ -74,7 +74,8 @@ class TimerService extends ChangeNotifier {
     }
     final duration = TimeParser.parseDurationString(input);
     if (duration != null) {
-      return TimerModel(targetTime: DateTime.now().add(duration), duration: duration);
+      return TimerModel(
+          targetTime: DateTime.now().add(duration), duration: duration);
     }
     return TimerModel();
   }
