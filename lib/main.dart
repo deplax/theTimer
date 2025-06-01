@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_acrylic/flutter_acrylic.dart';
 
 import 'services/notification_service.dart';
 import 'services/timer_service.dart';
@@ -9,6 +10,13 @@ import 'ui/screens/timer_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize flutter_acrylic for macOS blur & vibrancy
+  await Window.initialize();
+  await Window.setEffect(
+    effect: WindowEffect.acrylic,
+    color: Colors.transparent,
+  );
 
   // 서비스 초기화
   final notificationService = NotificationService();
