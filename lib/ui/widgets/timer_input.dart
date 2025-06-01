@@ -21,8 +21,8 @@ class _TimerInputState extends State<TimerInput> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      height: 36,
       child: TextField(
         controller: _controller,
         onSubmitted: (value) {
@@ -31,19 +31,22 @@ class _TimerInputState extends State<TimerInput> {
             _controller.clear();
           }
         },
-        style: const TextStyle(color: Colors.white),
+        style: const TextStyle(color: Colors.white, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'HH:MM 또는 1h 30m',
-          hintStyle: TextStyle(color: Colors.white70),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide: BorderSide.none,
+          hintStyle: const TextStyle(color: Colors.white54),
+          border: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Colors.white54),
           ),
-          filled: true,
-          fillColor: Colors.white24,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          enabledBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Colors.white54),
+          ),
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Colors.white),
+          ),
+          contentPadding: const EdgeInsets.only(top: 8, bottom: 4),
           suffixIcon: IconButton(
-            icon: const Icon(Icons.arrow_forward, color: Colors.white70),
+            icon: const Icon(Icons.arrow_forward, color: Colors.white54, size: 20),
             onPressed: () {
               if (_controller.text.isNotEmpty) {
                 context.read<TimerService>().startTimer(_controller.text);
