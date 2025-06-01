@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/timer_service.dart';
@@ -9,7 +10,7 @@ class TimerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<TimerService>(
-      builder: (context, timerService, child) {
+      builder: (context, timerService, _) {
         if (!timerService.hasTimer) {
           return const SizedBox.shrink();
         }
@@ -20,22 +21,19 @@ class TimerControls extends StatelessWidget {
             // 일시정지/재개 버튼
             IconButton(
               icon: Icon(
-                timerService.isPaused ? Icons.play_arrow : Icons.pause,
+                timerService.isPaused ? LucideIcons.play : LucideIcons.pause,
                 color: Colors.white70,
               ),
-              onPressed: () {
-                timerService.togglePause();
-              },
+              onPressed: () => timerService.togglePause(),
             ),
+            const SizedBox(width: 8),
             // 삭제 버튼
             IconButton(
               icon: const Icon(
-                Icons.delete,
+                LucideIcons.trash2,
                 color: Colors.white70,
               ),
-              onPressed: () {
-                timerService.deleteTimer();
-              },
+              onPressed: () => timerService.deleteTimer(),
             ),
           ],
         );
