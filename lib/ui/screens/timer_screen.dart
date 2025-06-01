@@ -20,6 +20,7 @@ class TimerScreen extends StatefulWidget {
 
 class _TimerScreenState extends State<TimerScreen> {
   final GlobalKey _sliderKey = GlobalKey();
+  bool _controlsVisible = false;
 
   @override
   Widget build(BuildContext context) {
@@ -62,24 +63,33 @@ class _TimerScreenState extends State<TimerScreen> {
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(
-                            horizontal: 16.0, vertical: 8.0),
+                            horizontal: 16.0, vertical: 2.0),
                         child: TimerInput(),
                       ),
                       Expanded(
-                        child: Stack(
-                          children: [
-                            const Positioned(
-                              top: 8,
-                              right: 8,
-                              child: TimerControls(),
-                            ),
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                child: const TimerDisplay(),
+                        child: MouseRegion(
+                          onEnter: (_) => setState(() => _controlsVisible = true),
+                          onExit: (_) => setState(() => _controlsVisible = false),
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  child: const TimerDisplay(),
+                                ),
                               ),
-                            ),
-                          ],
+                              Positioned(
+                                bottom: 16,
+                                left: 0,
+                                right: 0,
+                                child: AnimatedOpacity(
+                                  opacity: _controlsVisible ? 1.0 : 0.0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: TimerControls(),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],

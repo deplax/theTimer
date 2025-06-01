@@ -14,13 +14,13 @@ class TimerControls extends StatelessWidget {
         }
         
         return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // 일시정지/재개 버튼
             IconButton(
               icon: Icon(
                 timerService.isPaused ? Icons.play_arrow : Icons.pause,
-                color: Colors.white,
+                color: Colors.white70,
               ),
               onPressed: () {
                 timerService.togglePause();
@@ -30,7 +30,7 @@ class TimerControls extends StatelessWidget {
             IconButton(
               icon: const Icon(
                 Icons.delete,
-                color: Colors.white,
+                color: Colors.white70,
               ),
               onPressed: () {
                 timerService.deleteTimer();
