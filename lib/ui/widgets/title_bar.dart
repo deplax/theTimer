@@ -9,7 +9,7 @@ import 'opacity_slider.dart';
 class TitleBar extends StatelessWidget {
   final GlobalKey sliderKey;
 
-  const TitleBar({required this.sliderKey, Key? key}) : super(key: key);
+  const TitleBar({required this.sliderKey, super.key});
 
   @override
   Widget build(BuildContext context) {
