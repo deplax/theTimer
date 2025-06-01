@@ -15,11 +15,12 @@ class MainFlutterWindow: NSWindow {
 
     // Visual Effect View 설정
     let visualEffectView = NSVisualEffectView()
-    visualEffectView.material = .sidebar
-    visualEffectView.state = .active  // 항상 활성 상태 유지
+    visualEffectView.material = .hudWindow      // 더 투명한 효과를 위해 hudWindow 사용
+    visualEffectView.state = .active            // 항상 활성 상태 유지
     visualEffectView.blendingMode = .behindWindow
     visualEffectView.wantsLayer = true
     visualEffectView.translatesAutoresizingMaskIntoConstraints = false
+    visualEffectView.layer?.cornerRadius = 10   // 모서리를 둥글게 처리
 
     // Initialize Flutter view controller
     let flutterViewController = FlutterViewController()
