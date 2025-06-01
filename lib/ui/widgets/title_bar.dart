@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
+import 'package:provider/provider.dart';
+
+import '../../services/timer_service.dart';
+import 'always_on_top_toggle.dart';
+import 'opacity_slider.dart';
+
+class TitleBar extends StatelessWidget {
+  final GlobalKey sliderKey;
+  const TitleBar({required this.sliderKey, Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    // Drag window when dragging on title bar only
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onPanStart: (_) => windowManager.startDragging(),
+      child: Container(
+        height: 30,
+        color: Colors.transparent,
+        child: Consumer<TimerService>(
+          builder: (context, timerService, child) {
+            return Row(
+              children: [
+                const Spacer(),
+                Container(key: sliderKey, child: const OpacitySlider()),
+                const SizedBox(width: 8),
+                const AlwaysOnTopToggle(),
+                const SizedBox(width: 8),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

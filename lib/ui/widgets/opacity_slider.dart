@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 class OpacitySlider extends StatefulWidget {
-  const OpacitySlider({Key? key}) : super(key: key);
+  const OpacitySlider({super.key});
 
   @override
   _OpacitySliderState createState() => _OpacitySliderState();
