@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui'; // For FontFeature
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +36,7 @@ class TimerDisplay extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.bold,
+              fontFeatures: [FontFeature.tabularFigures()],
               color: Colors.white,
             ),
           ),
@@ -56,7 +58,8 @@ class BlinkingTimerText extends StatefulWidget {
   State<BlinkingTimerText> createState() => _BlinkingTimerTextState();
 }
 
-class _BlinkingTimerTextState extends State<BlinkingTimerText> with SingleTickerProviderStateMixin {
+class _BlinkingTimerTextState extends State<BlinkingTimerText>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _opacityAnimation;
 
@@ -68,7 +71,8 @@ class _BlinkingTimerTextState extends State<BlinkingTimerText> with SingleTicker
       duration: const Duration(milliseconds: 500),
     )..repeat(reverse: true);
 
-    _opacityAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(_controller);
+    _opacityAnimation =
+        Tween<double>(begin: 0.3, end: 1.0).animate(_controller);
   }
 
   @override
@@ -93,6 +97,7 @@ class _BlinkingTimerTextState extends State<BlinkingTimerText> with SingleTicker
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.bold,
+            fontFeatures: const [FontFeature.tabularFigures()],
             color: Colors.white,
           ),
         ),

@@ -20,10 +20,10 @@ class TimerAreaState extends State<TimerArea> {
       onExit: (_) => setState(() => _controlsVisible = false),
       child: Stack(
         children: [
-          Center(
+          const Center(
             child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: const TimerDisplay(),
+              padding: EdgeInsets.all(8.0),
+              child: TimerDisplay(),
             ),
           ),
           Positioned(

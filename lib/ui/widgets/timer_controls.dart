@@ -14,7 +14,7 @@ class TimerControls extends StatelessWidget {
         if (!timerService.hasTimer) {
           return const SizedBox.shrink();
         }
-        
+
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

@@ -26,7 +26,6 @@ class TitleBar extends StatelessWidget {
               children: [
                 const Spacer(),
                 Container(key: sliderKey, child: const OpacitySlider()),
-                const SizedBox(width: 8),
                 const AlwaysOnTopToggle(),
                 const SizedBox(width: 8),
               ],

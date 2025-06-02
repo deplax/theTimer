@@ -34,13 +34,18 @@ class TimerService extends ChangeNotifier {
   String getFormattedTime() {
     final remaining = _timer.getRemainingDuration();
     if (remaining == null) {
-      return "00:00";
+      return "--:--";
     }
 
-    final hours = remaining.inHours;
-    final minutes = remaining.inMinutes.remainder(60);
-
-    return "${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}";
+    if (remaining < Duration(hours: 1)) {
+      final minutes = remaining.inMinutes;
+      final seconds = remaining.inSeconds.remainder(60);
+      return "${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}";
+    } else {
+      final hours = remaining.inHours;
+      final minutes = remaining.inMinutes.remainder(60);
+      return "${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}";
+    }
   }
 
   // 항상 위 설정 토글
