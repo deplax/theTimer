@@ -6,6 +6,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../services/timer_service.dart';
 import '../../utils/keyboard_mapping.dart';
 import '../../utils/time_parser.dart';
+import 'input_menu_button.dart';
 
 // 창 포커스 리스너
 class _WindowFocusListener with WindowListener {
@@ -202,19 +203,7 @@ class TimerInputState extends State<TimerInput> {
               },
             );
             // Settings menu button
-            Widget menuButton = PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: Colors.white54, size: 20),
-              color: Colors.grey[800],
-              onSelected: (key) {
-                final service = context.read<TimerService>();
-                if (key == 'blink') service.toggleBlinkColon();
-                if (key == 'minutes') service.toggleShowOnlyMinutes();
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'blink', child: Text('콜론 깜빡임: ' + (context.read<TimerService>().blinkColon ? 'On' : 'Off'), style: const TextStyle(color: Colors.white))),
-                PopupMenuItem(value: 'minutes', child: Text('분만 표시: ' + (context.read<TimerService>().showOnlyMinutes ? 'On' : 'Off'), style: const TextStyle(color: Colors.white))),
-              ],
-            );
+            Widget menuButton = const InputMenuButton();
             Widget field = Row(
               children: [
                 Expanded(child: textField),
