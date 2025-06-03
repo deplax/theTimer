@@ -20,6 +20,7 @@ void main() async {
 
   // 서비스 초기화
   final notificationService = NotificationService();
+  await notificationService.initialize();
   final trayService = TrayService();
   final windowService = WindowService();
 

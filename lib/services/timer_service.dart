@@ -158,7 +158,8 @@ class TimerService extends ChangeNotifier {
   void _timerCompleted() {
     _timer.isRunning = false;
     _timer.isCompleted = true;
-    _notificationService.showNotification('타이머 완료', '타이머가 완료되었습니다.');
+    _notificationService.showNotification(
+        'Timer Complete', 'Your timer has finished.');
     _updateTray();
     saveTimerState();
     notifyListeners();

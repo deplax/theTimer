@@ -28,5 +28,11 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- Description shown in permission prompt for notifications -->
+	<key>NSUserNotificationCenterUsageDescription</key>
+	<string>타이머 완료 알림을 표시하기 위해 알림 권한이 필요합니다.</string>
+	<!-- Allow Notification Alerts -->
+	<key>NSUserNotificationAlertStyle</key>
+	<string>alert</string>
 </dict>
 </plist>
