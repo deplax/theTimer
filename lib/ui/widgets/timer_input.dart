@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../services/timer_service.dart';
+import '../../utils/keyboard_mapping.dart';
 
 // 창 포커스 리스너
 class _WindowFocusListener with WindowListener {
@@ -51,6 +52,32 @@ class _TimerInputState extends State<TimerInput> {
           _focusNode.requestFocus();
           return KeyEventResult.handled;
         }
+        // Enter 키 감지
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
+          String value = _controller.text;
+          if (value.isNotEmpty) {
+            // 한글로 입력된 경우 영어로 변환 시도
+            bool containsKorean = false;
+            for (int i = 0; i < value.length; i++) {
+              if (KeyboardMapping.isKoreanChar(value[i])) {
+                containsKorean = true;
+                break;
+              }
+            }
+            
+            if (containsKorean) {
+              String englishConverted = KeyboardMapping.convertKoreanToEnglish(value);
+              if (englishConverted.isNotEmpty) {
+                value = englishConverted;
+                print('한글 변환(Enter): $value -> $englishConverted');
+              }
+            }
+            // 처리된 값으로 타이머 시작
+            context.read<TimerService>().startTimer(value);
+            _controller.clear();
+          }
+          return KeyEventResult.handled;
+        }
         return KeyEventResult.ignored;
       },
     );
@@ -75,7 +102,27 @@ class _TimerInputState extends State<TimerInput> {
           controller: _controller,
           onSubmitted: (value) {
             if (value.isNotEmpty) {
-              context.read<TimerService>().startTimer(value);
+              // 입력이 한글인 경우 영어로 변환 시도
+              String processedValue = value;
+              
+              // 더 정확한 한글 감지 로직 사용
+              bool containsKorean = false;
+              for (int i = 0; i < value.length; i++) {
+                if (KeyboardMapping.isKoreanChar(value[i])) {
+                  containsKorean = true;
+                  break;
+                }
+              }
+              
+              if (containsKorean) {
+                String englishConverted = KeyboardMapping.convertKoreanToEnglish(value);
+                if (englishConverted.isNotEmpty) {
+                  processedValue = englishConverted;
+                  print('한글 변환: $value -> $processedValue');
+                }
+              } 
+              // 타이머 시작
+              context.read<TimerService>().startTimer(processedValue);
               _controller.clear();
             }
           },
