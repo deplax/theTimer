@@ -18,6 +18,8 @@ class WindowService with WindowListener {
 
   Future<void> initialize() async {
     await windowManager.ensureInitialized();
+    // Hide title bar before setting size so size applies to content area
+    await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
 
     // 저장된 창 위치와 크기 불러오기
     final prefs = await SharedPreferences.getInstance();
@@ -29,10 +31,10 @@ class WindowService with WindowListener {
     await windowManager.setSize(Size(width, height));
     await windowManager.setPosition(Offset(posX, posY));
 
-    await windowManager
-        .setMinimumSize(const Size(320, 180)); // 최소 크기도 16:9 비율 유지
+    // 최소 크기도 16:9 비율 유지
+    await windowManager.setMinimumSize(const Size(320, 180));
+    // Set window title
     await windowManager.setTitle('타이머');
-    await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.setResizable(true);
     await windowManager.setMovable(false);
     await windowManager.setPreventClose(true);
