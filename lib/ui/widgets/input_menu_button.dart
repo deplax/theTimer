@@ -15,7 +15,7 @@ class InputMenuButton extends StatelessWidget {
       elevation: 4,
       color: Colors.grey[900]?.withOpacity(0.95),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 0),
+      padding: EdgeInsets.zero,
       onSelected: (key) {
         if (key == 'blink') service.toggleBlinkColon();
         if (key == 'minutes') service.toggleShowOnlyMinutes();
@@ -29,7 +29,8 @@ class InputMenuButton extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.flash_on, size: 16, color: Colors.white70),
             const SizedBox(width: 8),
-            Text('Blink colon: ${service.blinkColon ? 'On' : 'Off'}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+            Text('Blink colon: ${service.blinkColon ? 'On' : 'Off'}',
+                style: const TextStyle(color: Colors.white, fontSize: 12)),
           ]),
         ),
         PopupMenuItem(
@@ -39,7 +40,8 @@ class InputMenuButton extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.timelapse, size: 16, color: Colors.white70),
             const SizedBox(width: 8),
-            Text('Minutes only: ${service.showOnlyMinutes ? 'On' : 'Off'}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+            Text('Minutes only: ${service.showOnlyMinutes ? 'On' : 'Off'}',
+                style: const TextStyle(color: Colors.white, fontSize: 12)),
           ]),
         ),
         PopupMenuItem(
@@ -49,7 +51,8 @@ class InputMenuButton extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.timer, size: 16, color: Colors.white70),
             const SizedBox(width: 8),
-            Text('Seconds only: ${service.showOnlySeconds ? 'On' : 'Off'}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+            Text('Seconds only: ${service.showOnlySeconds ? 'On' : 'Off'}',
+                style: const TextStyle(color: Colors.white, fontSize: 12)),
           ]),
         ),
       ],

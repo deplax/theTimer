@@ -43,7 +43,7 @@ class TimerService extends ChangeNotifier {
   String getFormattedTime() {
     final remaining = _timer.getRemainingDuration();
     if (remaining == null) {
-      return "--:--";
+      return "00:00";
     }
 
     if (remaining < const Duration(hours: 1)) {

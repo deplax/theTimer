@@ -27,8 +27,6 @@ class TimerScreenState extends State<TimerScreen> {
 
   Widget timerContainer() {
     return GestureDetector(
-      // 탭 시 입력창 포커스
-      onTapDown: (_) => _inputKey.currentState?.focusInput(),
       // 드래그 시작 시 창 이동
       onPanStart: (details) => windowManager.startDragging(),
       child: Container(

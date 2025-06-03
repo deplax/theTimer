@@ -8,21 +8,6 @@ import '../../utils/keyboard_mapping.dart';
 import '../../utils/time_parser.dart';
 import 'input_menu_button.dart';
 
-// 창 포커스 리스너
-class _WindowFocusListener with WindowListener {
-  final FocusNode focusNode;
-
-  _WindowFocusListener(this.focusNode);
-
-  @override
-  void onWindowFocus() {
-    // 창이 포커스를 받으면 입력창에 포커스
-    Future.delayed(const Duration(milliseconds: 100), () {
-      focusNode.requestFocus();
-    });
-  }
-}
-
 class TimerInput extends StatefulWidget {
   const TimerInput({super.key});
 
@@ -31,14 +16,16 @@ class TimerInput extends StatefulWidget {
 }
 
 class TimerInputState extends State<TimerInput> {
-  final TextEditingController _controller = TextEditingController();
-  late FocusNode _focusNode;
-  final GlobalKey<TooltipState> _tooltipKey = GlobalKey<TooltipState>();
-  bool _showErrorTooltip = false;
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+  final _tooltipKey = GlobalKey<TooltipState>();
+  bool _showError = false;
 
-  /// 외부에서 호출할 수 있는 포커스 요청 메서드 추가
-  void focusInput() {
-    _focusNode.requestFocus();
+  @override
+  void initState() {
+    super.initState();
+    _setupWindowFocus();
+    _focusNode.onKeyEvent = _handleKeyEvent;
   }
 
   @override
@@ -48,176 +35,171 @@ class TimerInputState extends State<TimerInput> {
     super.dispose();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _focusNode = FocusNode(
-      onKeyEvent: (node, event) {
-        // ESC 키 감지
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
-          // ESC 키가 눌리면 입력 전체 초기화
-          _controller.clear();
-          // 포커스 유지
-          _focusNode.requestFocus();
-          return KeyEventResult.handled;
-        }
-        // Enter 키 감지
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.enter) {
-          String value = _controller.text;
-          if (value.isNotEmpty) {
-            // 파싱 불가 시 툴팁 표시
-            if (TimeParser.parseTimeToDateTime(value) == null &&
-                TimeParser.parseDurationString(value) == null) {
-              setState(() {
-                _showErrorTooltip = true;
-              });
-              Future.delayed(const Duration(seconds: 2), () {
-                setState(() {
-                  _showErrorTooltip = false;
-                });
-              });
-              _tooltipKey.currentState?.ensureTooltipVisible();
-              return KeyEventResult.handled;
-            }
-            // 한글로 입력된 경우 영어로 변환 시도
-            bool containsKorean = false;
-            for (int i = 0; i < value.length; i++) {
-              if (KeyboardMapping.isKoreanChar(value[i])) {
-                containsKorean = true;
-                break;
-              }
-            }
-
-            if (containsKorean) {
-              String englishConverted =
-                  KeyboardMapping.convertKoreanToEnglish(value);
-              if (englishConverted.isNotEmpty) {
-                value = englishConverted;
-                print('한글 변환(Enter): $value -> $englishConverted');
-              }
-            }
-            // 처리된 값으로 타이머 시작
-            context.read<TimerService>().startTimer(value);
-            _controller.clear();
-          }
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-    );
-
-    // 창이 활성화되면 자동으로 포커스
-    windowManager.addListener(_WindowFocusListener(_focusNode));
+  // ----------------------
+  // 초기화 로직 분리
+  // ----------------------
+  void _setupWindowFocus() {
+    final listener = _WindowFocusListener(_focusNode);
+    windowManager.addListener(listener);
   }
 
+  // ----------------------
+  // 키 이벤트 핸들러
+  // ----------------------
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    switch (event.logicalKey.keyLabel) {
+      case 'Escape':
+        _clearInput();
+        return KeyEventResult.handled;
+
+      case 'Enter':
+        _submit(_controller.text);
+        return KeyEventResult.handled;
+
+      default:
+        return KeyEventResult.ignored;
+    }
+  }
+
+  // ----------------------
+  // 입력 클리어
+  // ----------------------
+  void _clearInput() {
+    _controller.clear();
+    _focusNode.requestFocus();
+    _hideError();
+  }
+
+  // ----------------------
+  // 값 제출
+  // ----------------------
+  void _submit(String raw) {
+    if (raw.isEmpty) return;
+
+    final processed = _normalize(raw);
+    if (!_isValid(processed)) {
+      _showErrorTooltip();
+      return;
+    }
+
+    context.read<TimerService>().startTimer(processed);
+    _controller.clear();
+    _hideError();
+  }
+
+  // ----------------------
+  // 한글 → 영문 매핑
+  // ----------------------
+  String _normalize(String text) {
+    if (!text.runes
+        .any((r) => KeyboardMapping.isKoreanChar(String.fromCharCode(r))))
+      return text;
+
+    return KeyboardMapping.convertKoreanToEnglish(text).ifEmpty(text);
+  }
+
+  // ----------------------
+  // 파싱 유효성 검사
+  // ----------------------
+  bool _isValid(String text) =>
+      TimeParser.parseTimeToDateTime(text) != null ||
+      TimeParser.parseDurationString(text) != null;
+
+  // ----------------------
+  // 에러 토글
+  // ----------------------
+  void _showErrorTooltip() {
+    setState(() => _showError = true);
+    _tooltipKey.currentState?.ensureTooltipVisible();
+    Future.delayed(const Duration(seconds: 2), _hideError);
+  }
+
+  void _hideError() {
+    if (mounted) setState(() => _showError = false);
+  }
+
+  // ----------------------
+  // 빌드
+  // ----------------------
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(child: _buildTextField()),
+        _buildArrowButton(),
+        const InputMenuButton(),
+      ],
+    );
+
     return GestureDetector(
-      // 드래그 시작 시 창 이동 시작 - 텍스트 필드에서도 드래그 가능하게
-      onPanStart: (details) {
-        windowManager.startDragging();
-      },
+      onPanStart: (_) => windowManager.startDragging(),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         height: 36,
-        child: Builder(
-          builder: (context) {
-            Widget textField = TextField(
-              focusNode: _focusNode,
-              autofocus: true,
-              controller: _controller,
-              onSubmitted: (value) {
-                if (value.isNotEmpty) {
-                  if (TimeParser.parseTimeToDateTime(value) == null &&
-                      TimeParser.parseDurationString(value) == null) {
-                    setState(() {
-                      _showErrorTooltip = true;
-                    });
-                    Future.delayed(const Duration(seconds: 2), () {
-                      setState(() {
-                        _showErrorTooltip = false;
-                      });
-                    });
-                    _tooltipKey.currentState?.ensureTooltipVisible();
-                    return;
-                  }
-                  // 입력이 한글인 경우 영어로 변환 시도
-                  String processedValue = value;
-
-                  // 더 정확한 한글 감지 로직 사용
-                  bool containsKorean = false;
-                  for (int i = 0; i < value.length; i++) {
-                    if (KeyboardMapping.isKoreanChar(value[i])) {
-                      containsKorean = true;
-                      break;
-                    }
-                  }
-
-                  if (containsKorean) {
-                    String englishConverted =
-                        KeyboardMapping.convertKoreanToEnglish(value);
-                    if (englishConverted.isNotEmpty) {
-                      processedValue = englishConverted;
-                      print('한글 변환: $value -> $processedValue');
-                    }
-                  }
-                  // 타이머 시작
-                  context.read<TimerService>().startTimer(processedValue);
-                  _controller.clear();
-                }
-              },
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: const InputDecoration(
-                hintText: 'hh:mm or 1h 30m',
-                hintStyle: TextStyle(color: Colors.white54),
-                border: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.white54),
-                ),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.white54),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.white),
-                ),
-                contentPadding: EdgeInsets.only(top: 8, bottom: 4),
-              ),
-            );
-            // Arrow submit button
-            Widget arrowButton = IconButton(
-              icon: const Icon(Icons.arrow_forward, color: Colors.white54, size: 20),
-              onPressed: () {
-                final value = _controller.text;
-                if (value.isNotEmpty) {
-                  if (TimeParser.parseTimeToDateTime(value) == null &&
-                      TimeParser.parseDurationString(value) == null) {
-                    setState(() { _showErrorTooltip = true; });
-                    Future.delayed(const Duration(seconds: 2), () { setState(() { _showErrorTooltip = false; }); });
-                    _tooltipKey.currentState?.ensureTooltipVisible();
-                  } else {
-                    context.read<TimerService>().startTimer(value);
-                    _controller.clear();
-                  }
-                }
-              },
-            );
-            // Settings menu button
-            Widget menuButton = const InputMenuButton();
-            Widget field = Row(
-              children: [
-                Expanded(child: textField),
-                arrowButton,
-                menuButton,
-              ],
-            );
-            if (_showErrorTooltip) {
-              return Tooltip(key: _tooltipKey, triggerMode: TooltipTriggerMode.manual, message: '유효한 형식: hh:mm 또는 1h 30m', child: field);
-            }
-            return field;
-          },
-        ),
+        child: _showError
+            ? Tooltip(
+                key: _tooltipKey,
+                message: '유효한 형식: hh:mm 또는 1h 30m',
+                triggerMode: TooltipTriggerMode.manual,
+                child: row,
+              )
+            : row,
       ),
     );
   }
+
+  // ----------------------
+  // 위젯 빌더
+  // ----------------------
+  Widget _buildTextField() {
+    return TextField(
+      controller: _controller,
+      focusNode: _focusNode,
+      autofocus: true,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(_controller.text),
+      decoration: const InputDecoration(
+        hintText: 'hh:mm or 1h 30m',
+        hintStyle: TextStyle(color: Colors.white54),
+        border: UnderlineInputBorder(
+          borderSide: BorderSide(color: Colors.white54),
+        ),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Colors.white54),
+        ),
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: Colors.white),
+        ),
+        contentPadding: EdgeInsets.only(top: 8, bottom: 4),
+      ),
+    );
+  }
+
+  Widget _buildArrowButton() {
+    return IconButton(
+      icon: const Icon(Icons.arrow_forward, color: Colors.white54, size: 20),
+      onPressed: () => _submit(_controller.text),
+    );
+  }
+}
+
+/// 창 포커스 받을 때 입력창에 포커스 주는 리스너
+class _WindowFocusListener with WindowListener {
+  final FocusNode focusNode;
+
+  _WindowFocusListener(this.focusNode);
+
+  @override
+  void onWindowFocus() {
+    Future.microtask(() => focusNode.requestFocus());
+  }
+}
+
+extension _StringX on String {
+  bool get isEmpty => trim().isEmpty;
+
+  String ifEmpty(String alt) => isEmpty ? alt : this;
 }
