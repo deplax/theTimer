@@ -2,32 +2,44 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 class TrayService implements TrayListener {
+  // Mapping digits and colon to fullwidth characters for fixed-width display
+  static const Map<String, String> _fullwidthDigits = {
+    '0': '０', '1': '１', '2': '２', '3': '３', '4': '４',
+    '5': '５', '6': '６', '7': '７', '8': '８', '9': '９',
+    ':': ':',
+  };
+
+  String _toFullwidth(String input) =>
+      input.split('').map((c) => _fullwidthDigits[c] ?? c).join();
+
   final TrayManager _trayManager = TrayManager.instance;
   final Menu _menu = Menu();
+  String _currentTitle = "00:00"; // track current title
 
   Future<void> initialize() async {
     // 트레이 아이콘 초기화
-    await _trayManager.setIcon('assets/1px.png');
+    await _trayManager.setIcon('assets/timer.png');
     await _trayManager.setToolTip('The Timer');
-    await _trayManager.setTitle("--:--");
+    // Use fullwidth title for fixed-width digits
+    await _trayManager.setTitle(_toFullwidth(_currentTitle));
 
     // 메뉴 설정
     _menu.items = [
       MenuItem(
-        label: '앱 열기',
+        label: 'open',
         onClick: (_) async {
           await windowManager.show();
         },
       ),
       MenuItem(
-        label: '트레이 아이콘 제거',
+        label: 'remove Tray Icon',
         onClick: (_) async {
           await removeTrayIcon();
         },
       ),
       MenuItem.separator(),
       MenuItem(
-        label: '종료',
+        label: 'exit',
         onClick: (_) async {
           await windowManager.destroy();
         },
@@ -53,7 +65,9 @@ class TrayService implements TrayListener {
 
   // 트레이 타이틀 업데이트
   Future<void> updateTitle(String title) async {
-    await _trayManager.setTitle(title);
+    _currentTitle = title;
+    // Display using fullwidth digits for consistent width
+    await _trayManager.setTitle(_toFullwidth(title));
   }
 
   // 트레이 아이콘만 제거

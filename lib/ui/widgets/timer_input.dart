@@ -31,8 +31,11 @@ class _TimerInputState extends State<TimerInput> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => windowManager.focus(),
+      behavior: HitTestBehavior.deferToChild,
+      onPointerDown: (_) {
+        windowManager.focus();
+        FocusScope.of(context).requestFocus(_focusNode);
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
         height: 36,
@@ -48,7 +51,7 @@ class _TimerInputState extends State<TimerInput> {
           },
           style: const TextStyle(color: Colors.white, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'HH:MM 또는 1h 30m',
+            hintText: 'HH:mm or 1h 30m',
             hintStyle: const TextStyle(color: Colors.white54),
             border: const UnderlineInputBorder(
               borderSide: BorderSide(color: Colors.white54),
