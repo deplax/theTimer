@@ -34,9 +34,9 @@ class WindowService with WindowListener {
     // 최소 크기도 16:9 비율 유지
     await windowManager.setMinimumSize(const Size(320, 180));
     // Set window title
-    await windowManager.setTitle('타이머');
+    await windowManager.setTitle('The Timer');
     await windowManager.setResizable(true);
-    await windowManager.setMovable(true); // 창 이동 가능하도록 변경
+    await windowManager.setMovable(false);
     await windowManager.setPreventClose(true);
     await windowManager.show();
   }

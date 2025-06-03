@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -40,7 +41,19 @@ class _TimerInputState extends State<TimerInput> {
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode();
+    _focusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        // ESC 키 감지
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+          // ESC 키가 눌리면 입력 전체 초기화
+          _controller.clear();
+          // 포커스 유지
+          _focusNode.requestFocus();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+    );
 
     // 창이 활성화되면 자동으로 포커스
     windowManager.addListener(_WindowFocusListener(_focusNode));
