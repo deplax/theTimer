@@ -5,6 +5,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../services/timer_service.dart';
 import 'always_on_top_toggle.dart';
 import 'opacity_slider.dart';
+import 'dark_mode_toggle.dart';
 
 class TitleBar extends StatelessWidget {
   final GlobalKey sliderKey;
@@ -26,6 +27,7 @@ class TitleBar extends StatelessWidget {
               children: [
                 const Spacer(),
                 Container(key: sliderKey, child: const OpacitySlider()),
+                const DarkModeToggle(),
                 const AlwaysOnTopToggle(),
                 const SizedBox(width: 8),
               ],

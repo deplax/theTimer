@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/timer_service.dart';
+import '../../services/theme_service.dart';
 
 const double _timerFontScaleFactor = 0.8; // 창 크기에 대한 폰트 크기 비율
 
@@ -36,6 +36,8 @@ class TimerDisplay extends StatelessWidget {
         // 반응형 폰트 크기 계산 (창 크기에 비례)
         final size = MediaQuery.of(context).size;
         final fontSize = min(size.width, size.height) * _timerFontScaleFactor;
+        final isDark = context.watch<ThemeService>().isDarkMode;
+        final displayColor = isDark ? Colors.white.withAlpha((0.7 * 255).round()) : Colors.white;
 
         // Seconds only should bypass blinkColon
         if (showOnlySeconds) {
@@ -47,7 +49,7 @@ class TimerDisplay extends StatelessWidget {
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                color: Colors.white,
+                color: displayColor,
               ),
             ),
           );
@@ -65,7 +67,7 @@ class TimerDisplay extends StatelessWidget {
           return BlinkColonText(
             text: displayText,
             fontSize: fontSize,
-            color: Colors.white,
+            color: displayColor,
           );
         }
 
@@ -78,7 +80,7 @@ class TimerDisplay extends StatelessWidget {
               fontSize: fontSize,
               fontWeight: FontWeight.bold,
               fontFeatures: const [FontFeature.tabularFigures()],
-              color: Colors.white,
+              color: displayColor,
             ),
           ),
         );
@@ -133,14 +135,20 @@ class _BlinkingTimerTextState extends State<BlinkingTimerText>
       fit: BoxFit.scaleDown,
       child: FadeTransition(
         opacity: _opacityAnimation,
-        child: Text(
-          widget.timerText,
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: FontWeight.bold,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: Colors.white,
-          ),
+        child: Builder(
+          builder: (context) {
+            final isDark2 = Provider.of<ThemeService>(context).isDarkMode;
+            final blinkColor = isDark2 ? Colors.white.withAlpha((0.7 * 255).round()) : Colors.white;
+            return Text(
+              widget.timerText,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: blinkColor,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -207,7 +215,7 @@ class _BlinkColonTextState extends State<BlinkColonText>
                   TextSpan(
                     text: ':',
                     style: baseStyle.copyWith(
-                      color: widget.color.withOpacity(opacity),
+                      color: widget.color.withAlpha((opacity * 255).round()),
                     ),
                   ),
                   TextSpan(text: parts[1]),

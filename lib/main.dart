@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'services/notification_service.dart';
+import 'services/theme_service.dart';
 import 'services/timer_service.dart';
 import 'services/tray_service.dart';
 import 'services/window_service.dart';
@@ -31,6 +32,8 @@ void main() async {
   final timerService = TimerService(notificationService, trayService);
   await timerService.loadTimerState();
 
+  final themeService = ThemeService();
+
   runApp(
     MultiProvider(
       providers: [
@@ -40,6 +43,9 @@ void main() async {
         Provider<WindowService>(
           create: (_) => windowService,
           dispose: (_, service) => service.dispose(),
+        ),
+        ChangeNotifierProvider<ThemeService>(
+          create: (_) => themeService,
         ),
       ],
       child: const MyApp(),
@@ -55,10 +61,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'The Timer',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-      ),
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: context.watch<ThemeService>().themeMode,
       // 드래그 가능한 루트 위젯 생성
       builder: (context, child) {
         return GestureDetector(
