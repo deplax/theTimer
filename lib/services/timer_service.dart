@@ -37,7 +37,7 @@ class TimerService extends ChangeNotifier {
       return "--:--";
     }
 
-    if (remaining < Duration(hours: 1)) {
+    if (remaining < const Duration(hours: 1)) {
       final minutes = remaining.inMinutes;
       final seconds = remaining.inSeconds.remainder(60);
       return "${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}";
@@ -158,7 +158,7 @@ class TimerService extends ChangeNotifier {
   void _timerCompleted() {
     _timer.isRunning = false;
     _timer.isCompleted = true;
-    _notificationService.showNotification('타이머 완료', '설정한 타이머가 완료되었습니다.');
+    _notificationService.showNotification('타이머 완료', '타이머가 완료되었습니다.');
     _updateTray();
     saveTimerState();
     notifyListeners();

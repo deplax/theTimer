@@ -7,11 +7,9 @@ class TrayService implements TrayListener {
 
   Future<void> initialize() async {
     // 트레이 아이콘 초기화
-    await _trayManager.setIcon(
-      'assets/icon.png',
-    );
-    await _trayManager.setToolTip('타이머 앱');
-    await _trayManager.setTitle("00:00");
+    await _trayManager.setIcon('assets/1px.png');
+    await _trayManager.setToolTip('The Timer');
+    await _trayManager.setTitle("--:--");
 
     // 메뉴 설정
     _menu.items = [
@@ -19,6 +17,12 @@ class TrayService implements TrayListener {
         label: '앱 열기',
         onClick: (_) async {
           await windowManager.show();
+        },
+      ),
+      MenuItem(
+        label: '트레이 아이콘 제거',
+        onClick: (_) async {
+          await removeTrayIcon();
         },
       ),
       MenuItem.separator(),
@@ -50,6 +54,12 @@ class TrayService implements TrayListener {
   // 트레이 타이틀 업데이트
   Future<void> updateTitle(String title) async {
     await _trayManager.setTitle(title);
+  }
+
+  // 트레이 아이콘만 제거
+  Future<void> removeTrayIcon() async {
+    _trayManager.removeListener(this);
+    await _trayManager.destroy();
   }
 
   // 앱 종료 시 트레이 정리
