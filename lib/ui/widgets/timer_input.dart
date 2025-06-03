@@ -4,6 +4,21 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../services/timer_service.dart';
 
+// 창 포커스 리스너
+class _WindowFocusListener with WindowListener {
+  final FocusNode focusNode;
+
+  _WindowFocusListener(this.focusNode);
+
+  @override
+  void onWindowFocus() {
+    // 창이 포커스를 받으면 입력창에 포커스
+    Future.delayed(const Duration(milliseconds: 100), () {
+      focusNode.requestFocus();
+    });
+  }
+}
+
 class TimerInput extends StatefulWidget {
   const TimerInput({super.key});
 
@@ -26,15 +41,17 @@ class _TimerInputState extends State<TimerInput> {
   void initState() {
     super.initState();
     _focusNode = FocusNode();
+
+    // 창이 활성화되면 자동으로 포커스
+    windowManager.addListener(_WindowFocusListener(_focusNode));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.deferToChild,
-      onPointerDown: (_) {
-        windowManager.focus();
-        FocusScope.of(context).requestFocus(_focusNode);
+    return GestureDetector(
+      // 드래그 시작 시 창 이동 시작 - 텍스트 필드에서도 드래그 가능하게
+      onPanStart: (details) {
+        windowManager.startDragging();
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -51,7 +68,7 @@ class _TimerInputState extends State<TimerInput> {
           },
           style: const TextStyle(color: Colors.white, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'HH:mm or 1h 30m',
+            hintText: 'hh:mm or 1h 30m',
             hintStyle: const TextStyle(color: Colors.white54),
             border: const UnderlineInputBorder(
               borderSide: BorderSide(color: Colors.white54),

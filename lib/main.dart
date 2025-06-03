@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'services/notification_service.dart';
 import 'services/timer_service.dart';
@@ -58,6 +59,17 @@ class MyApp extends StatelessWidget {
         primarySwatch: Colors.blue,
         visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
+      // 드래그 가능한 루트 위젯 생성
+      builder: (context, child) {
+        return GestureDetector(
+          // 드래그 시작 시 창 이동 시작
+          onPanStart: (details) {
+            windowManager.startDragging();
+          },
+          // 앱의 나머지 부분도 표시
+          child: child!,
+        );
+      },
       home: const TimerScreen(),
     );
   }

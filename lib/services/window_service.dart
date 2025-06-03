@@ -36,7 +36,7 @@ class WindowService with WindowListener {
     // Set window title
     await windowManager.setTitle('타이머');
     await windowManager.setResizable(true);
-    await windowManager.setMovable(false);
+    await windowManager.setMovable(true); // 창 이동 가능하도록 변경
     await windowManager.setPreventClose(true);
     await windowManager.show();
   }
