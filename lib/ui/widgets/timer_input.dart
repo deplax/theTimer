@@ -25,12 +25,17 @@ class TimerInput extends StatefulWidget {
   const TimerInput({super.key});
 
   @override
-  State<TimerInput> createState() => _TimerInputState();
+  State<TimerInput> createState() => TimerInputState();
 }
 
-class _TimerInputState extends State<TimerInput> {
+class TimerInputState extends State<TimerInput> {
   final TextEditingController _controller = TextEditingController();
   late FocusNode _focusNode;
+
+  /// 외부에서 호출할 수 있는 포커스 요청 메서드 추가
+  void focusInput() {
+    _focusNode.requestFocus();
+  }
 
   @override
   void dispose() {
@@ -45,7 +50,8 @@ class _TimerInputState extends State<TimerInput> {
     _focusNode = FocusNode(
       onKeyEvent: (node, event) {
         // ESC 키 감지
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
           // ESC 키가 눌리면 입력 전체 초기화
           _controller.clear();
           // 포커스 유지
@@ -53,7 +59,8 @@ class _TimerInputState extends State<TimerInput> {
           return KeyEventResult.handled;
         }
         // Enter 키 감지
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.enter) {
           String value = _controller.text;
           if (value.isNotEmpty) {
             // 한글로 입력된 경우 영어로 변환 시도
@@ -64,9 +71,10 @@ class _TimerInputState extends State<TimerInput> {
                 break;
               }
             }
-            
+
             if (containsKorean) {
-              String englishConverted = KeyboardMapping.convertKoreanToEnglish(value);
+              String englishConverted =
+                  KeyboardMapping.convertKoreanToEnglish(value);
               if (englishConverted.isNotEmpty) {
                 value = englishConverted;
                 print('한글 변환(Enter): $value -> $englishConverted');
@@ -104,7 +112,7 @@ class _TimerInputState extends State<TimerInput> {
             if (value.isNotEmpty) {
               // 입력이 한글인 경우 영어로 변환 시도
               String processedValue = value;
-              
+
               // 더 정확한 한글 감지 로직 사용
               bool containsKorean = false;
               for (int i = 0; i < value.length; i++) {
@@ -113,14 +121,15 @@ class _TimerInputState extends State<TimerInput> {
                   break;
                 }
               }
-              
+
               if (containsKorean) {
-                String englishConverted = KeyboardMapping.convertKoreanToEnglish(value);
+                String englishConverted =
+                    KeyboardMapping.convertKoreanToEnglish(value);
                 if (englishConverted.isNotEmpty) {
                   processedValue = englishConverted;
                   print('한글 변환: $value -> $processedValue');
                 }
-              } 
+              }
               // 타이머 시작
               context.read<TimerService>().startTimer(processedValue);
               _controller.clear();

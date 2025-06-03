@@ -66,6 +66,11 @@ class MyApp extends StatelessWidget {
           onPanStart: (details) {
             windowManager.startDragging();
           },
+          // 전체 화면을 탭했을 때 처리
+          onTap: () {
+            // 이곳에서는 특정 위젯에 접근할 수 없으므로,
+            // TimerScreen에서 처리하도록 함
+          },
           // 앱의 나머지 부분도 표시
           child: child!,
         );

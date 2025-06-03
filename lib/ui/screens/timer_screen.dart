@@ -14,6 +14,8 @@ class TimerScreen extends StatefulWidget {
 
 class TimerScreenState extends State<TimerScreen> {
   final GlobalKey _sliderKey = GlobalKey();
+  // 키 입력 위젯 제어용 키
+  final GlobalKey<TimerInputState> _inputKey = GlobalKey<TimerInputState>();
 
   @override
   Widget build(BuildContext context) {
@@ -25,18 +27,18 @@ class TimerScreenState extends State<TimerScreen> {
 
   Widget timerContainer() {
     return GestureDetector(
-      // 드래그 시작 시 창 이동 시작
-      onPanStart: (details) {
-        windowManager.startDragging();
-      },
+      // 탭 시 입력창 포커스
+      onTapDown: (_) => _inputKey.currentState?.focusInput(),
+      // 드래그 시작 시 창 이동
+      onPanStart: (details) => windowManager.startDragging(),
       child: Container(
         color: Colors.transparent,
         child: Column(
           children: [
             TitleBar(sliderKey: _sliderKey),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-              child: TimerInput(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
+              child: TimerInput(key: _inputKey),
             ),
             const Expanded(child: TimerArea()),
           ],
