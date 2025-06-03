@@ -19,6 +19,7 @@ class InputMenuButton extends StatelessWidget {
       onSelected: (key) {
         if (key == 'blink') service.toggleBlinkColon();
         if (key == 'minutes') service.toggleShowOnlyMinutes();
+        if (key == 'seconds') service.toggleShowOnlySeconds();
       },
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -39,6 +40,16 @@ class InputMenuButton extends StatelessWidget {
             const Icon(Icons.timelapse, size: 16, color: Colors.white70),
             const SizedBox(width: 8),
             Text('Minutes only: ${service.showOnlyMinutes ? 'On' : 'Off'}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ]),
+        ),
+        PopupMenuItem(
+          value: 'seconds',
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            const Icon(Icons.timer, size: 16, color: Colors.white70),
+            const SizedBox(width: 8),
+            Text('Seconds only: ${service.showOnlySeconds ? 'On' : 'Off'}', style: const TextStyle(color: Colors.white, fontSize: 12)),
           ]),
         ),
       ],

@@ -18,10 +18,15 @@ class TimerDisplay extends StatelessWidget {
         final bool isCompleted = timerService.isCompleted;
         final bool blinkColon = timerService.blinkColon;
         final bool showOnlyMinutes = timerService.showOnlyMinutes;
+        final bool showOnlySeconds = timerService.showOnlySeconds;
         final Duration? remaining = timerService.getRemainingDuration();
         // display text based on minute-only setting
         String displayText;
-        if (showOnlyMinutes) {
+        // 초 단위만 표시
+        if (showOnlySeconds) {
+          final secs = remaining != null ? remaining.inSeconds : 0;
+          displayText = secs.toString().padLeft(2, '0');
+        } else if (showOnlyMinutes) {
           final minutes = remaining != null ? remaining.inMinutes : 0;
           displayText = minutes.toString().padLeft(2, '0');
         } else {
@@ -31,6 +36,22 @@ class TimerDisplay extends StatelessWidget {
         // 반응형 폰트 크기 계산 (창 크기에 비례)
         final size = MediaQuery.of(context).size;
         final fontSize = min(size.width, size.height) * _timerFontScaleFactor;
+
+        // Seconds only should bypass blinkColon
+        if (showOnlySeconds) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              displayText,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: Colors.white,
+              ),
+            ),
+          );
+        }
 
         // 완료 시 전체 깜빡임
         if (isCompleted) {

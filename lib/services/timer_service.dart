@@ -13,6 +13,8 @@ class TimerService extends ChangeNotifier {
   bool blinkColon = false;
   // 옵션: 분 단위만 표시 여부
   bool showOnlyMinutes = false;
+  // 옵션: 초 단위만 표시 여부
+  bool showOnlySeconds = false;
   final NotificationService _notificationService;
   final TrayService _trayService;
   TimerModel _timer = TimerModel();
@@ -71,6 +73,13 @@ class TimerService extends ChangeNotifier {
   /// 분 단위만 표시 토글
   void toggleShowOnlyMinutes() {
     showOnlyMinutes = !showOnlyMinutes;
+    _updateTray();
+    notifyListeners();
+  }
+
+  /// 초 단위만 표시 토글
+  void toggleShowOnlySeconds() {
+    showOnlySeconds = !showOnlySeconds;
     _updateTray();
     notifyListeners();
   }
