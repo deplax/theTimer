@@ -73,6 +73,7 @@ class TimerService extends ChangeNotifier {
   /// 분 단위만 표시 토글
   void toggleShowOnlyMinutes() {
     showOnlyMinutes = !showOnlyMinutes;
+    if (showOnlyMinutes) showOnlySeconds = false;
     _updateTray();
     notifyListeners();
   }
@@ -80,6 +81,7 @@ class TimerService extends ChangeNotifier {
   /// 초 단위만 표시 토글
   void toggleShowOnlySeconds() {
     showOnlySeconds = !showOnlySeconds;
+    if (showOnlySeconds) showOnlyMinutes = false;
     _updateTray();
     notifyListeners();
   }
@@ -197,7 +199,17 @@ class TimerService extends ChangeNotifier {
 
   // 트레이 아이콘 업데이트
   void _updateTray() {
-    final timeString = getFormattedTime();
+    String timeString;
+    final remaining = _timer.getRemainingDuration();
+    if (showOnlySeconds) {
+      final secs = remaining != null ? remaining.inSeconds : 0;
+      timeString = secs.toString().padLeft(2, '0');
+    } else if (showOnlyMinutes) {
+      final mins = remaining != null ? remaining.inMinutes : 0;
+      timeString = mins.toString().padLeft(2, '0');
+    } else {
+      timeString = getFormattedTime();
+    }
     _trayService.updateTitle(timeString);
   }
 
