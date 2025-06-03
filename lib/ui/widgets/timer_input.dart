@@ -123,7 +123,7 @@ class TimerInputState extends State<TimerInput> {
         height: 36,
         child: Builder(
           builder: (context) {
-            Widget field = TextField(
+            Widget textField = TextField(
               focusNode: _focusNode,
               autofocus: true,
               controller: _controller,
@@ -168,52 +168,62 @@ class TimerInputState extends State<TimerInput> {
                 }
               },
               style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'hh:mm or 1h 30m',
-                hintStyle: const TextStyle(color: Colors.white54),
-                border: const UnderlineInputBorder(
+                hintStyle: TextStyle(color: Colors.white54),
+                border: UnderlineInputBorder(
                   borderSide: BorderSide(color: Colors.white54),
                 ),
-                enabledBorder: const UnderlineInputBorder(
+                enabledBorder: UnderlineInputBorder(
                   borderSide: BorderSide(color: Colors.white54),
                 ),
-                focusedBorder: const UnderlineInputBorder(
+                focusedBorder: UnderlineInputBorder(
                   borderSide: BorderSide(color: Colors.white),
                 ),
-                contentPadding: const EdgeInsets.only(top: 8, bottom: 4),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.arrow_forward,
-                      color: Colors.white54, size: 20),
-                  onPressed: () {
-                    final value = _controller.text;
-                    if (value.isNotEmpty) {
-                      if (TimeParser.parseTimeToDateTime(value) == null &&
-                          TimeParser.parseDurationString(value) == null) {
-                        setState(() {
-                          _showErrorTooltip = true;
-                        });
-                        Future.delayed(const Duration(seconds: 2), () {
-                          setState(() {
-                            _showErrorTooltip = false;
-                          });
-                        });
-                        _tooltipKey.currentState?.ensureTooltipVisible();
-                      } else {
-                        context.read<TimerService>().startTimer(value);
-                        _controller.clear();
-                      }
-                    }
-                  },
-                ),
+                contentPadding: EdgeInsets.only(top: 8, bottom: 4),
               ),
             );
+            // Arrow submit button
+            Widget arrowButton = IconButton(
+              icon: const Icon(Icons.arrow_forward, color: Colors.white54, size: 20),
+              onPressed: () {
+                final value = _controller.text;
+                if (value.isNotEmpty) {
+                  if (TimeParser.parseTimeToDateTime(value) == null &&
+                      TimeParser.parseDurationString(value) == null) {
+                    setState(() { _showErrorTooltip = true; });
+                    Future.delayed(const Duration(seconds: 2), () { setState(() { _showErrorTooltip = false; }); });
+                    _tooltipKey.currentState?.ensureTooltipVisible();
+                  } else {
+                    context.read<TimerService>().startTimer(value);
+                    _controller.clear();
+                  }
+                }
+              },
+            );
+            // Settings menu button
+            Widget menuButton = PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: Colors.white54, size: 20),
+              color: Colors.grey[800],
+              onSelected: (key) {
+                final service = context.read<TimerService>();
+                if (key == 'blink') service.toggleBlinkColon();
+                if (key == 'minutes') service.toggleShowOnlyMinutes();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'blink', child: Text('콜론 깜빡임: ' + (context.read<TimerService>().blinkColon ? 'On' : 'Off'), style: const TextStyle(color: Colors.white))),
+                PopupMenuItem(value: 'minutes', child: Text('분만 표시: ' + (context.read<TimerService>().showOnlyMinutes ? 'On' : 'Off'), style: const TextStyle(color: Colors.white))),
+              ],
+            );
+            Widget field = Row(
+              children: [
+                Expanded(child: textField),
+                arrowButton,
+                menuButton,
+              ],
+            );
             if (_showErrorTooltip) {
-              return Tooltip(
-                key: _tooltipKey,
-                triggerMode: TooltipTriggerMode.manual,
-                message: 'Valid format: hh:mm or 1h 30m',
-                child: field,
-              );
+              return Tooltip(key: _tooltipKey, triggerMode: TooltipTriggerMode.manual, message: '유효한 형식: hh:mm 또는 1h 30m', child: field);
             }
             return field;
           },

@@ -9,6 +9,10 @@ import 'notification_service.dart';
 import 'tray_service.dart';
 
 class TimerService extends ChangeNotifier {
+  // 옵션: 콜론 깜빡임 표시 여부
+  bool blinkColon = false;
+  // 옵션: 분 단위만 표시 여부
+  bool showOnlyMinutes = false;
   final NotificationService _notificationService;
   final TrayService _trayService;
   TimerModel _timer = TimerModel();
@@ -29,6 +33,9 @@ class TimerService extends ChangeNotifier {
   bool get isCompleted => _timer.isCompleted;
 
   bool get hasTimer => _timer.hasTimer;
+
+  /// 타이머 남은 Duration 반환
+  Duration? getRemainingDuration() => _timer.getRemainingDuration();
 
   // 타이머 상태를 형식화된 문자열로 반환
   String getFormattedTime() {
@@ -51,6 +58,20 @@ class TimerService extends ChangeNotifier {
   // 항상 위 설정 토글
   void toggleAlwaysOnTop() {
     _alwaysOnTop = !_alwaysOnTop;
+    notifyListeners();
+  }
+
+  /// 콜론 깜빡임 토글
+  void toggleBlinkColon() {
+    blinkColon = !blinkColon;
+    _updateTray();
+    notifyListeners();
+  }
+
+  /// 분 단위만 표시 토글
+  void toggleShowOnlyMinutes() {
+    showOnlyMinutes = !showOnlyMinutes;
+    _updateTray();
     notifyListeners();
   }
 

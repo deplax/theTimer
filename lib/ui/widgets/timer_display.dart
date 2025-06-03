@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:math';
-import 'dart:ui'; // For FontFeature
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -15,28 +15,48 @@ class TimerDisplay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<TimerService>(
       builder: (context, timerService, child) {
-        final String timerText = timerService.getFormattedTime();
         final bool isCompleted = timerService.isCompleted;
+        final bool blinkColon = timerService.blinkColon;
+        final bool showOnlyMinutes = timerService.showOnlyMinutes;
+        final Duration? remaining = timerService.getRemainingDuration();
+        // display text based on minute-only setting
+        String displayText;
+        if (showOnlyMinutes) {
+          final minutes = remaining != null ? remaining.inMinutes : 0;
+          displayText = minutes.toString().padLeft(2, '0');
+        } else {
+          displayText = timerService.getFormattedTime();
+        }
+
         // 반응형 폰트 크기 계산 (창 크기에 비례)
         final size = MediaQuery.of(context).size;
         final fontSize = min(size.width, size.height) * _timerFontScaleFactor;
 
-        // 타이머 완료 시 깜빡임 효과를 위한 애니메이션
+        // 완료 시 전체 깜빡임
         if (isCompleted) {
           return FittedBox(
             fit: BoxFit.scaleDown,
-            child: BlinkingTimerText(timerText: timerText),
+            child: BlinkingTimerText(timerText: displayText),
+          );
+        }
+        // 콜론 깜빡임 옵션 (타이머 실행 중일 때만)
+        if (blinkColon && !showOnlyMinutes && timerService.isRunning) {
+          return BlinkColonText(
+            text: displayText,
+            fontSize: fontSize,
+            color: Colors.white,
           );
         }
 
+        // 기본 표시
         return FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            timerText,
+            displayText,
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.bold,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: Colors.white,
             ),
           ),
@@ -101,6 +121,81 @@ class _BlinkingTimerTextState extends State<BlinkingTimerText>
             color: Colors.white,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// 콜론만 페이드 인/아웃으로 깜빡이는 텍스트 위젯
+class BlinkColonText extends StatefulWidget {
+  final String text;
+  final double fontSize;
+  final Color color;
+
+  const BlinkColonText(
+      {super.key,
+      required this.text,
+      required this.fontSize,
+      required this.color});
+
+  @override
+  State<BlinkColonText> createState() => _BlinkColonTextState();
+}
+
+// State for BlinkColonText to animate colon fade
+class _BlinkColonTextState extends State<BlinkColonText>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = widget.text.split(':');
+    final baseStyle = TextStyle(
+      fontSize: widget.fontSize,
+      fontWeight: FontWeight.bold,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: widget.color,
+    );
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final opacity = _controller.value;
+          if (parts.length == 2) {
+            return Text.rich(
+              TextSpan(
+                style: baseStyle,
+                children: [
+                  TextSpan(text: parts[0]),
+                  TextSpan(
+                    text: ':',
+                    style: baseStyle.copyWith(
+                      color: widget.color.withOpacity(opacity),
+                    ),
+                  ),
+                  TextSpan(text: parts[1]),
+                ],
+              ),
+            );
+          }
+          return Text(widget.text, style: baseStyle);
+        },
       ),
     );
   }
