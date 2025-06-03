@@ -5,6 +5,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../services/timer_service.dart';
 import '../../utils/keyboard_mapping.dart';
+import '../../utils/time_parser.dart';
 
 // 창 포커스 리스너
 class _WindowFocusListener with WindowListener {
@@ -31,6 +32,8 @@ class TimerInput extends StatefulWidget {
 class TimerInputState extends State<TimerInput> {
   final TextEditingController _controller = TextEditingController();
   late FocusNode _focusNode;
+  final GlobalKey<TooltipState> _tooltipKey = GlobalKey<TooltipState>();
+  bool _showErrorTooltip = false;
 
   /// 외부에서 호출할 수 있는 포커스 요청 메서드 추가
   void focusInput() {
@@ -63,6 +66,20 @@ class TimerInputState extends State<TimerInput> {
             event.logicalKey == LogicalKeyboardKey.enter) {
           String value = _controller.text;
           if (value.isNotEmpty) {
+            // 파싱 불가 시 툴팁 표시
+            if (TimeParser.parseTimeToDateTime(value) == null &&
+                TimeParser.parseDurationString(value) == null) {
+              setState(() {
+                _showErrorTooltip = true;
+              });
+              Future.delayed(const Duration(seconds: 2), () {
+                setState(() {
+                  _showErrorTooltip = false;
+                });
+              });
+              _tooltipKey.currentState?.ensureTooltipVisible();
+              return KeyEventResult.handled;
+            }
             // 한글로 입력된 경우 영어로 변환 시도
             bool containsKorean = false;
             for (int i = 0; i < value.length; i++) {
@@ -104,62 +121,102 @@ class TimerInputState extends State<TimerInput> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
         height: 36,
-        child: TextField(
-          focusNode: _focusNode,
-          autofocus: true,
-          controller: _controller,
-          onSubmitted: (value) {
-            if (value.isNotEmpty) {
-              // 입력이 한글인 경우 영어로 변환 시도
-              String processedValue = value;
+        child: Builder(
+          builder: (context) {
+            Widget field = TextField(
+              focusNode: _focusNode,
+              autofocus: true,
+              controller: _controller,
+              onSubmitted: (value) {
+                if (value.isNotEmpty) {
+                  if (TimeParser.parseTimeToDateTime(value) == null &&
+                      TimeParser.parseDurationString(value) == null) {
+                    setState(() {
+                      _showErrorTooltip = true;
+                    });
+                    Future.delayed(const Duration(seconds: 2), () {
+                      setState(() {
+                        _showErrorTooltip = false;
+                      });
+                    });
+                    _tooltipKey.currentState?.ensureTooltipVisible();
+                    return;
+                  }
+                  // 입력이 한글인 경우 영어로 변환 시도
+                  String processedValue = value;
 
-              // 더 정확한 한글 감지 로직 사용
-              bool containsKorean = false;
-              for (int i = 0; i < value.length; i++) {
-                if (KeyboardMapping.isKoreanChar(value[i])) {
-                  containsKorean = true;
-                  break;
-                }
-              }
+                  // 더 정확한 한글 감지 로직 사용
+                  bool containsKorean = false;
+                  for (int i = 0; i < value.length; i++) {
+                    if (KeyboardMapping.isKoreanChar(value[i])) {
+                      containsKorean = true;
+                      break;
+                    }
+                  }
 
-              if (containsKorean) {
-                String englishConverted =
-                    KeyboardMapping.convertKoreanToEnglish(value);
-                if (englishConverted.isNotEmpty) {
-                  processedValue = englishConverted;
-                  print('한글 변환: $value -> $processedValue');
-                }
-              }
-              // 타이머 시작
-              context.read<TimerService>().startTimer(processedValue);
-              _controller.clear();
-            }
-          },
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-          decoration: InputDecoration(
-            hintText: 'hh:mm or 1h 30m',
-            hintStyle: const TextStyle(color: Colors.white54),
-            border: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white54),
-            ),
-            enabledBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white54),
-            ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white),
-            ),
-            contentPadding: const EdgeInsets.only(top: 8, bottom: 4),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.arrow_forward,
-                  color: Colors.white54, size: 20),
-              onPressed: () {
-                if (_controller.text.isNotEmpty) {
-                  context.read<TimerService>().startTimer(_controller.text);
+                  if (containsKorean) {
+                    String englishConverted =
+                        KeyboardMapping.convertKoreanToEnglish(value);
+                    if (englishConverted.isNotEmpty) {
+                      processedValue = englishConverted;
+                      print('한글 변환: $value -> $processedValue');
+                    }
+                  }
+                  // 타이머 시작
+                  context.read<TimerService>().startTimer(processedValue);
                   _controller.clear();
                 }
               },
-            ),
-          ),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'hh:mm or 1h 30m',
+                hintStyle: const TextStyle(color: Colors.white54),
+                border: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white54),
+                ),
+                enabledBorder: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white54),
+                ),
+                focusedBorder: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white),
+                ),
+                contentPadding: const EdgeInsets.only(top: 8, bottom: 4),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.arrow_forward,
+                      color: Colors.white54, size: 20),
+                  onPressed: () {
+                    final value = _controller.text;
+                    if (value.isNotEmpty) {
+                      if (TimeParser.parseTimeToDateTime(value) == null &&
+                          TimeParser.parseDurationString(value) == null) {
+                        setState(() {
+                          _showErrorTooltip = true;
+                        });
+                        Future.delayed(const Duration(seconds: 2), () {
+                          setState(() {
+                            _showErrorTooltip = false;
+                          });
+                        });
+                        _tooltipKey.currentState?.ensureTooltipVisible();
+                      } else {
+                        context.read<TimerService>().startTimer(value);
+                        _controller.clear();
+                      }
+                    }
+                  },
+                ),
+              ),
+            );
+            if (_showErrorTooltip) {
+              return Tooltip(
+                key: _tooltipKey,
+                triggerMode: TooltipTriggerMode.manual,
+                message: 'Valid format: hh:mm or 1h 30m',
+                child: field,
+              );
+            }
+            return field;
+          },
         ),
       ),
     );
