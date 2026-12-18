@@ -34,13 +34,22 @@ struct FloatingTimerView: View {
     /// ⌥를 누른 채 마우스를 올렸다: 떼어 낼 수 있음을 보여 준다.
     @State private var optionHover = false
     @State private var flagsMonitor: Any?
+    /// 길게 눌러 카드를 들었다. 끌면 고무줄처럼 늘어나다 떨어져 나간다.
+    @State private var lifted = false
+    @State private var liftOffset: CGSize = .zero
+    @State private var tornOff = false
+    /// 점을 끌어 떼는 중인 타이머
+    @State private var draggingDot: UUID?
+
+    /// 이만큼 끌면 떨어져 나간다(포인트).
+    private static let tearDistance: CGFloat = 70
     @FocusState private var focus: Field?
 
     private enum Field { case surface, input }
     private var ui: FloatingUIState { group.ui }
     private var item: TimerItem? { controller.item(group.currentID) }
 
-    private var peeking: Bool { optionHover && group.timerIDs.count > 1 && !inputMode }
+    private var peeking: Bool { (optionHover || lifted) && group.timerIDs.count > 1 && !inputMode }
 
     var body: some View {
         GeometryReader { geo in
@@ -59,10 +68,15 @@ struct FloatingTimerView: View {
                 // 앞 카드는 줄여서(잘리지 않게) 왼쪽 위로 들어 올린다.
                 card(geo: geo, radius: radius)
                     .scaleEffect(peeking ? 1 - inset * 1.6 / max(geo.size.height, 1) : 1, anchor: .topLeading)
-                    .shadow(color: .black.opacity(peeking ? 0.3 : 0), radius: 6, y: 2)
+                    .shadow(color: .black.opacity(peeking ? 0.3 : 0), radius: lifted ? 10 : 6, y: lifted ? 4 : 2)
+                    // 든 카드는 끄는 쪽으로 따라오되 고무줄처럼 덜 움직이고 살짝 기운다.
+                    .offset(liftOffset)
+                    .rotationEffect(.degrees(Double(liftOffset.width) * 0.04))
             }
             .animation(.snappy(duration: 0.2), value: peeking)
+            .animation(.interactiveSpring(response: 0.25, dampingFraction: 0.7), value: liftOffset)
         }
+        .highPriorityGesture(liftGesture, including: group.timerIDs.count > 1 && !inputMode ? .all : .subviews)
         .opacity(ui.isDragging ? 0.82 : 1)
         .animation(.easeOut(duration: 0.15), value: ui.isDragging)
         .keyframeAnimator(initialValue: 1.0, trigger: ui.mergePulse) { view, scale in
@@ -105,6 +119,63 @@ struct FloatingTimerView: View {
             pageDirection = to >= from ? 1 : -1
         }
         .animation(.snappy(duration: 0.28), value: group.currentID)
+    }
+
+    /// 길게 누른 뒤 끌기: 카드를 들어 떼어 낸다. 바로 끌면 이 제스처는 실패하고 창이 움직인다.
+    private var liftGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.35, maximumDistance: 6)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag) = value, !tornOff else { return }
+                if !lifted {
+                    lifted = true
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
+                guard let drag else { return }
+                let t = drag.translation
+                let distance = hypot(t.width, t.height)
+                if distance > Self.tearDistance {
+                    tearCurrentOff(translation: t)
+                } else {
+                    // 고무줄: 멀어질수록 덜 따라온다.
+                    let pull = 0.5 - distance / Self.tearDistance * 0.2
+                    liftOffset = CGSize(width: t.width * pull, height: t.height * pull)
+                }
+            }
+            .onEnded { _ in
+                lifted = false
+                liftOffset = .zero
+                tornOff = false
+            }
+    }
+
+    private func tearCurrentOff(translation t: CGSize) {
+        guard let id = group.currentID, let frame = windows.frame(of: group) else { return }
+        tornOff = true
+        lifted = false
+        liftOffset = .zero
+        let newFrame = frame.offsetBy(dx: t.width, dy: -t.height)
+        guard let panel = windows.tearOff(group, id: id, frame: newFrame) else { return }
+        let mouse = NSEvent.mouseLocation
+        windows.follow(panel, offset: NSPoint(x: mouse.x - newFrame.minX, y: mouse.y - newFrame.minY))
+    }
+
+    /// 점을 창 밖으로 끌면 그 타이머가 마우스 아래 새 창으로 떨어진다(브라우저 탭 떼기처럼).
+    private func dotDrag(_ id: UUID) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .onChanged { value in
+                guard draggingDot != id else { return }
+                guard hypot(value.translation.width, value.translation.height) > 24,
+                      let frame = windows.frame(of: group) else { return }
+                draggingDot = id
+                let mouse = NSEvent.mouseLocation
+                let newFrame = NSRect(x: mouse.x - frame.width / 2, y: mouse.y - frame.height / 2,
+                                      width: frame.width, height: frame.height)
+                if let panel = windows.tearOff(group, id: id, frame: newFrame) {
+                    windows.follow(panel, offset: NSPoint(x: frame.width / 2, y: frame.height / 2))
+                }
+            }
+            .onEnded { _ in draggingDot = nil }
     }
 
     /// 앞 카드: 그림·글자·버튼과 유리 바탕.
@@ -203,6 +274,8 @@ struct FloatingTimerView: View {
                         .frame(width: hit, height: hit)
                         .contentShape(Rectangle())
                         .onTapGesture { windows.select(id, in: group) }
+                        .highPriorityGesture(dotDrag(id))
+                        .help(Text("Drag out to a new window"))
                         .transition(.scale.combined(with: .opacity))
                 }
                 // 놓으면 들어올 자리: 빈 점
@@ -252,10 +325,6 @@ struct FloatingTimerView: View {
         let stacked = group.timerIDs.count > 1
         // (표시 순서, 남길 우선순위, 버튼)
         var entries: [(order: Int, priority: Int, button: BarButton)] = []
-        if stacked {
-            entries.append((0, 2, BarButton("chevron.left", "Previous Timer") { windows.page(group, by: -1) }))
-            entries.append((9, 2, BarButton("chevron.right", "Next Timer") { windows.page(group, by: 1) }))
-        }
         if let session {
             if session.isStopwatch && session.isRunning {
                 entries.append((2, 5, BarButton("flag", "Lap") { controller.lap(item?.id) }))
@@ -274,11 +343,34 @@ struct FloatingTimerView: View {
             entries.append((4, 0, BarButton("plus", "New Timer") { beginInput("") }))
         }
         entries.append((8, 1, BarButton("ellipsis", "More") { windows.showMenu(group) }))
-        let fits = max(2, Int((size.width - 24) / (s + 4)))
+        // 쌓여 있으면 왼쪽에 넘기기 묶음: ‹ 점 › (점은 끌어서 떼어 낼 수 있다)
+        let dotHit = max(12, s * 0.6)
+        let pagerWidth = stacked ? s * 2 + CGFloat(group.timerIDs.count) * dotHit + 8 : 0
+        var room = size.width - 24
+        let showPager = stacked && room - pagerWidth >= (s + 4) * 2
+        if showPager { room -= pagerWidth }
+        let fits = max(2, Int(room / (s + 4)))
         let kept = entries.sorted { $0.priority < $1.priority }.prefix(fits).sorted { $0.order < $1.order }
         return VStack {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
+                if showPager {
+                    BarButtonView(button: BarButton("chevron.left", "Previous Timer") { windows.page(group, by: -1) }, size: s)
+                    HStack(spacing: 0) {
+                        ForEach(group.timerIDs, id: \.self) { id in
+                            Circle()
+                                .fill(Color.primary.opacity(id == group.currentID ? 0.8 : 0.25))
+                                .frame(width: max(4, s * 0.22), height: max(4, s * 0.22))
+                                .frame(width: dotHit, height: s)
+                                .contentShape(Rectangle())
+                                .onTapGesture { windows.select(id, in: group) }
+                                .highPriorityGesture(dotDrag(id))
+                                .help(Text("Drag out to a new window"))
+                        }
+                    }
+                    BarButtonView(button: BarButton("chevron.right", "Next Timer") { windows.page(group, by: 1) }, size: s)
+                    Divider().frame(height: s * 0.6).padding(.horizontal, 2)
+                }
                 ForEach(kept, id: \.button.symbol) { entry in
                     BarButtonView(button: entry.button, size: s)
                 }

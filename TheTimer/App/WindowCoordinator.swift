@@ -232,21 +232,54 @@ final class WindowCoordinator {
     /// ⌥ 누른 채 끌기: 지금 보이는 타이머를 같은 자리의 새 창으로 떼어 내고, 그 창을 바로 끌게 한다.
     /// 조금만 끌다 놓으면(원래 창 위) 다시 합쳐진다.
     func tearOff(_ group: FloatingGroup, event: NSEvent) -> Bool {
-        guard group.timerIDs.count > 1, let id = group.currentID, let source = group.panel else { return false }
-        group.timerIDs.removeAll { $0 == id }
-        group.currentID = group.timerIDs.last
-        let new = FloatingGroup(timerIDs: [id], currentID: id)
-        groups.append(new)
-        let panel = makePanel(new)
-        panel.setFrame(source.frame, display: false)
-        activeGroupID = new.id
-        save()
-        reconcile()
-        panel.orderFront(nil)
+        guard let id = group.currentID, let source = group.panel,
+              let panel = tearOff(group, id: id, frame: source.frame) else { return false }
         movedPanel = panel
         panel.performDrag(with: event)
         return true
     }
+
+    /// 타이머 하나를 떼어 frame 자리의 새 창으로 만든다. 떨어질 때 한 번 톡 튄다.
+    @discardableResult
+    func tearOff(_ group: FloatingGroup, id: UUID, frame: NSRect) -> FloatingPanel? {
+        guard group.timerIDs.count > 1, group.timerIDs.contains(id) else { return nil }
+        group.timerIDs.removeAll { $0 == id }
+        if group.currentID == id { group.currentID = group.timerIDs.last }
+        let new = FloatingGroup(timerIDs: [id], currentID: id)
+        groups.append(new)
+        let panel = makePanel(new)
+        panel.setFrame(frame, display: false)
+        activeGroupID = new.id
+        save()
+        reconcile()
+        panel.orderFrontRegardless()
+        new.ui.mergePulse += 1
+        return panel
+    }
+
+    private var followTimer: Timer?
+
+    /// 떼어 낸 창이 마우스를 따라온다(버튼을 놓을 때까지). 놓은 자리가 다른 창 위면 합친다.
+    /// - offset: 창 왼쪽 아래 모서리에서 마우스까지의 거리
+    func follow(_ panel: FloatingPanel, offset: NSPoint) {
+        followTimer?.invalidate()
+        movedPanel = panel
+        updateDropPreview()
+        followTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self, weak panel] timer in
+            MainActor.assumeIsolated {
+                guard let panel, NSEvent.pressedMouseButtons & 1 == 1 else {
+                    self?.followTimer?.invalidate()
+                    self?.followTimer = nil
+                    return
+                }
+                let mouse = NSEvent.mouseLocation
+                panel.setFrameOrigin(NSPoint(x: mouse.x - offset.x, y: mouse.y - offset.y))
+            }
+        }
+    }
+
+    /// 화면에서 이 창의 자리
+    func frame(of group: FloatingGroup) -> NSRect? { group.panel?.frame }
 
     /// 조작 캡슐의 ⋯: 우클릭과 같은 메뉴를 마우스 위치에 띄운다.
     func showMenu(_ group: FloatingGroup) {
