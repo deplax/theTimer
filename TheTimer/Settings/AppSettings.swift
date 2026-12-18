@@ -135,30 +135,42 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
 
 /// 플로팅 창에서 남은 시간을 보여 주는 모양.
 enum VisualStyle: String, CaseIterable, Identifiable {
-    case digits, ring, ringDigits, pie, bar, water
+    case digits, flip, ringDigits, ticks, ring, pie, bar, dots, water, orb, hourglass, tomato
     var id: String { rawValue }
     var title: LocalizedStringResource {
         switch self {
         case .digits: "Numbers"
+        case .flip: "Flip Clock"
         case .ring: "Ring"
         case .ringDigits: "Ring with Numbers Inside"
+        case .ticks: "Tick Ring"
         case .pie: "Pie"
         case .bar: "Bar"
+        case .dots: "Dots"
         case .water: "Water"
+        case .orb: "Glow Orb"
+        case .hourglass: "Hourglass"
+        case .tomato: "Tomato"
         }
     }
     var symbol: String {
         switch self {
         case .digits: "textformat.123"
+        case .flip: "rectangle.split.2x1"
         case .ring: "circle.dashed"
         case .ringDigits: "clock"
+        case .ticks: "circle.dotted.circle"
         case .pie: "chart.pie"
         case .bar: "minus"
+        case .dots: "circle.grid.3x3"
         case .water: "drop"
+        case .orb: "circle.circle"
+        case .hourglass: "hourglass"
+        case .tomato: "leaf"
         }
     }
-    /// 작은 숫자 옵션이 뜻이 있는 모양
-    var canShowSmallDigits: Bool { self != .digits && self != .ringDigits }
+    /// 작은 숫자 옵션이 뜻이 있는 모양(숫자가 이미 모양 안에 있으면 아님)
+    var canShowSmallDigits: Bool { ![.digits, .flip, .ringDigits, .ticks].contains(self) }
 }
 
 /// 알림음. 앱에 들어 있는 전용 소리라 OS 알림과 앱이 같은 소리를 낸다. (Tools/make_sounds.py)
