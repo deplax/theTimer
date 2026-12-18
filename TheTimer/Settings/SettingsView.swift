@@ -693,12 +693,12 @@ private struct TimersTab: View {
     var body: some View {
         Form {
             Section("Presets") {
-                ForEach($settings.presets) { $preset in
-                    PresetRow(preset: $preset) {
-                        settings.presets.removeAll { $0.id == preset.id }
+                // 줄 번호가 아니라 id로 묶는다. 지우는 순간 남은 줄이 없는 번호를 읽어 앱이 죽던 문제를 막는다.
+                ForEach(settings.presets) { preset in
+                    PresetRow(preset: binding(for: preset.id)) {
+                        withAnimation { settings.presets.removeAll { $0.id == preset.id } }
                     }
                 }
-                .onMove { settings.presets.move(fromOffsets: $0, toOffset: $1) }
                 Button {
                     settings.presets.append(Preset(name: "", input: "25m"))
                 } label: {
@@ -739,6 +739,15 @@ private struct TimersTab: View {
         .formStyle(.grouped)
     }
 
+    private func binding(for id: UUID) -> Binding<Preset> {
+        Binding(
+            get: { settings.presets.first { $0.id == id } ?? Preset(id: id, name: "", input: "") },
+            set: { new in
+                guard let index = settings.presets.firstIndex(where: { $0.id == id }) else { return }
+                settings.presets[index] = new
+            })
+    }
+
     private func example(_ input: String, _ meaning: LocalizedStringKey) -> some View {
         LabeledContent {
             Text(meaning).foregroundStyle(.secondary)
@@ -751,21 +760,29 @@ private struct TimersTab: View {
 private struct PresetRow: View {
     @Binding var preset: Preset
     let remove: () -> Void
+    @State private var choosingColor = false
+
+    private var tint: AccentChoice? { preset.tint.flatMap(AccentChoice.init(rawValue:)) }
 
     var body: some View {
         HStack(spacing: 8) {
-            Menu {
-                Button("Default") { preset.tint = nil }
-                ForEach(AccentChoice.allCases.filter { $0 != .system }) { choice in
-                    Button { preset.tint = choice.rawValue } label: { Text(choice.title) }
-                }
-            } label: {
-                Image(systemName: "circle.fill")
-                    .foregroundStyle(preset.tint.flatMap(AccentChoice.init(rawValue:))?.color ?? .secondary)
+            // 메뉴 안의 그림은 단색으로 그려져 색이 안 보인다. 색 점을 누르면 색 점 팔레트가 뜬다.
+            Button { choosingColor = true } label: {
+                Circle()
+                    .fill(tint?.color ?? Color.secondary.opacity(0.35))
+                    .frame(width: 16, height: 16)
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 1))
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            .buttonStyle(.plain)
             .help(Text("Color"))
+            .accessibilityLabel(Text("Color"))
+            .popover(isPresented: $choosingColor, arrowEdge: .bottom) {
+                HStack(spacing: 8) {
+                    colorDot(nil)
+                    ForEach(AccentChoice.allCases.filter { $0 != .system }) { colorDot($0) }
+                }
+                .padding(10)
+            }
             TextField("Name", text: $preset.name, prompt: Text("Name"))
                 .labelsHidden()
             TextField("Time", text: $preset.input, prompt: Text("25m"))
@@ -785,6 +802,23 @@ private struct PresetRow: View {
                 .buttonStyle(.borderless)
                 .help(Text("Remove"))
         }
+    }
+
+    private func colorDot(_ choice: AccentChoice?) -> some View {
+        Button {
+            preset.tint = choice?.rawValue
+            choosingColor = false
+        } label: {
+            Circle()
+                .fill(choice?.color ?? Color.secondary.opacity(0.35))
+                .frame(width: 18, height: 18)
+                .overlay(Circle().strokeBorder(Color.primary.opacity(tint == choice ? 0.8 : 0), lineWidth: 2))
+                .overlay {
+                    if choice == nil { Image(systemName: "slash.circle").font(.system(size: 10)).foregroundStyle(.secondary) }
+                }
+        }
+        .buttonStyle(.plain)
+        .help(choice.map { Text($0.title) } ?? Text("Default"))
     }
 }
 

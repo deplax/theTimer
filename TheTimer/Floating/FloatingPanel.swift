@@ -10,6 +10,20 @@ final class FloatingPanel: NSPanel {
     var onMoved: (() -> Void)?
     /// ⌥ 누른 채 끌기: 지금 보이는 타이머만 떼어 새 창으로. 떼었으면 true.
     var onTearOff: ((NSEvent) -> Bool)?
+
+    /// 길게 눌러 카드 들기. 쌓인 타이머가 있을 때만(canLift).
+    enum LiftPhase { case began, moved(CGSize), ended }
+    var canLift: (() -> Bool)?
+    var onLift: ((LiftPhase) -> Void)?
+    private var liftTimer: Timer?
+    private var liftStart: NSPoint?
+    private var lifting = false
+    private static let liftDelay: TimeInterval = 0.35
+    private static let liftSlop: CGFloat = 6
+
+    /// 휠·트랙패드로 넘기기: 한 번의 쓸기(또는 휠 한 칸)에 한 장만.
+    private var pagedThisGesture = false
+    private var lastWheelPage = Date.distantPast
     private var pageAccumulator: CGFloat = 0
     var onScale: ((CGFloat) -> Void)?
     var onOpacityScroll: ((Double) -> Void)?
@@ -99,30 +113,91 @@ final class FloatingPanel: NSPanel {
            onTearOff?(event) == true {
             return
         }
+        if event.type == .scrollWheel, handlePaging(event) { return }
+        if handleLift(event) { return }
         super.sendEvent(event)
     }
 
-    /// ⌥ + 스크롤: 불투명도 조절
-    /// 스크롤: 다음·이전 타이머 (트랙패드 좌우, 마우스 휠 위아래 — 휠을 내리면 다음)
-    override func scrollWheel(with event: NSEvent) {
+    /// ⌥ + 스크롤: 배경 진하기
+    /// 스크롤: 다음·이전 타이머. 트랙패드 좌우(또는 위아래) 쓸기 한 번에 한 장, 마우스 휠은 한 칸에 한 장.
+    /// SwiftUI 쪽으로 넘기지 않고 여기서 바로 처리한다(뷰가 이벤트를 먹어 버리는 일이 없게).
+    private func handlePaging(_ event: NSEvent) -> Bool {
         if event.modifierFlags.contains(.option) {
             let delta = event.scrollingDeltaY
-            guard abs(delta) > 0.5 else { return }
-            onOpacityScroll?(delta > 0 ? 0.05 : -0.05)
-            return
+            if abs(delta) > 0.5 { onOpacityScroll?(delta > 0 ? 0.05 : -0.05) }
+            return true
         }
-        if event.phase == .began || event.phase == .mayBegin { pageAccumulator = 0 }
+        guard onPage != nil else { return false }
+        // 손을 뗀 뒤 관성으로 오는 이벤트는 무시한다(여러 장 넘어가지 않게).
+        if event.momentumPhase != [] { return true }
         let horizontal = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
-        // 좌우는 손가락을 오른쪽으로 밀면 이전, 위아래는 아래로 내리면 다음.
+        // 좌우는 손가락을 왼쪽으로 밀면 다음, 위아래는 아래로 내리면 다음.
         var delta = horizontal ? -event.scrollingDeltaX : -event.scrollingDeltaY
         if !horizontal, event.isDirectionInvertedFromDevice { delta = -delta }
-        guard delta != 0 else { return }
-        pageAccumulator += delta
-        let threshold: CGFloat = event.hasPreciseScrollingDeltas ? 60 : 1
-        if abs(pageAccumulator) >= threshold {
-            onPage?(pageAccumulator > 0 ? 1 : -1)
-            pageAccumulator = 0
+        if event.hasPreciseScrollingDeltas {
+            if event.phase == .began || event.phase == .mayBegin {
+                pageAccumulator = 0
+                pagedThisGesture = false
+            }
+            guard !pagedThisGesture else { return true }
+            pageAccumulator += delta
+            if abs(pageAccumulator) >= 24 {
+                onPage?(pageAccumulator > 0 ? 1 : -1)
+                pagedThisGesture = true
+                pageAccumulator = 0
+            }
+        } else if delta != 0, Date.now.timeIntervalSince(lastWheelPage) > 0.12 {
+            onPage?(delta > 0 ? 1 : -1)
+            lastWheelPage = .now
         }
+        return true
+    }
+
+    /// 길게 누르면(0.35초, 6pt 안에서) 카드를 든다. 그 뒤 끄는 동안은 창을 옮기지 않고 카드만 움직인다.
+    /// 그 전에 6pt 넘게 움직이면 평소처럼 창을 옮긴다. 처리했으면 true(SwiftUI로 넘기지 않음).
+    private func handleLift(_ event: NSEvent) -> Bool {
+        switch event.type {
+        case .leftMouseDown:
+            cancelLift()
+            guard canLift?() == true, !event.modifierFlags.contains(.option) else { return false }
+            liftStart = NSEvent.mouseLocation
+            liftTimer = Timer.scheduledTimer(withTimeInterval: Self.liftDelay, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let start = self.liftStart, NSEvent.pressedMouseButtons & 1 == 1 else { return }
+                    let mouse = NSEvent.mouseLocation
+                    guard hypot(mouse.x - start.x, mouse.y - start.y) <= Self.liftSlop else { return }
+                    self.lifting = true
+                    self.onLift?(.began)
+                }
+            }
+            return false
+        case .leftMouseDragged:
+            guard let start = liftStart else { return false }
+            let mouse = NSEvent.mouseLocation
+            if lifting {
+                onLift?(.moved(CGSize(width: mouse.x - start.x, height: start.y - mouse.y)))
+                return true
+            }
+            if hypot(mouse.x - start.x, mouse.y - start.y) <= Self.liftSlop {
+                return true   // 아직 길게 누르는 중일 수 있다: 창을 움직이지 않는다
+            }
+            cancelLift()      // 바로 끌었다: 평소처럼 창 이동
+            return false
+        case .leftMouseUp:
+            let wasLifting = lifting
+            cancelLift()
+            if wasLifting { onLift?(.ended) }
+            return false
+        default:
+            return false
+        }
+    }
+
+    private func cancelLift() {
+        liftTimer?.invalidate()
+        liftTimer = nil
+        liftStart = nil
+        lifting = false
     }
 
     override func setFrameOrigin(_ point: NSPoint) {

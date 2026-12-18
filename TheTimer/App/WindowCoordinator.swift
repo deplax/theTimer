@@ -257,6 +257,40 @@ final class WindowCoordinator {
         return panel
     }
 
+    /// 이만큼 끌면 든 카드가 떨어져 나간다(포인트).
+    private static let tearDistance: CGFloat = 70
+    private var tornOffGroups: Set<UUID> = []
+
+    /// 길게 눌러 든 카드: 고무줄처럼 따라오다 멀어지면 새 창이 되어 마우스를 따라온다.
+    private func lift(_ group: FloatingGroup, phase: FloatingPanel.LiftPhase) {
+        switch phase {
+        case .began:
+            tornOffGroups.remove(group.id)
+            group.ui.lifted = true
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        case .moved(let t):
+            guard !tornOffGroups.contains(group.id) else { return }
+            let distance = hypot(t.width, t.height)
+            if distance > Self.tearDistance, let id = group.currentID, let frame = group.panel?.frame {
+                tornOffGroups.insert(group.id)
+                group.ui.lifted = false
+                group.ui.liftOffset = .zero
+                let newFrame = frame.offsetBy(dx: t.width, dy: -t.height)
+                if let panel = tearOff(group, id: id, frame: newFrame) {
+                    let mouse = NSEvent.mouseLocation
+                    follow(panel, offset: NSPoint(x: mouse.x - newFrame.minX, y: mouse.y - newFrame.minY))
+                }
+            } else {
+                let pull = 0.5 - distance / Self.tearDistance * 0.2
+                group.ui.liftOffset = CGSize(width: t.width * pull, height: t.height * pull)
+            }
+        case .ended:
+            group.ui.lifted = false
+            group.ui.liftOffset = .zero
+            tornOffGroups.remove(group.id)
+        }
+    }
+
     private var followTimer: Timer?
 
     /// 떼어 낸 창이 마우스를 따라온다(버튼을 놓을 때까지). 놓은 자리가 다른 창 위면 합친다.
@@ -384,6 +418,11 @@ final class WindowCoordinator {
             self?.movedPanel = panel
             self?.updateDropPreview()
         }
+        panel.canLift = { [weak group] in (group?.timerIDs.count ?? 0) > 1 }
+        panel.onLift = { [weak self, weak group] phase in
+            guard let self, let group else { return }
+            self.lift(group, phase: phase)
+        }
         panel.onTearOff = { [weak self, weak group] event in
             guard let self, let group else { return false }
             return self.tearOff(group, event: event)
@@ -412,12 +451,17 @@ final class WindowCoordinator {
     }
 
     /// 모양·형식·글꼴이 바뀌면 모든 창을 맞춘다.
+    private var lastStyle: VisualStyle?
+
     private func styleChanged() {
         _ = (settings.visualStyle, settings.showDigitsWithVisual, settings.timeFormat, settings.textScale,
              settings.digitFont, settings.digitWeight)
+        // 슬라이더로 글자 크기를 끄는 동안에는 애니메이션 없이 바로 맞춘다(끊기지 않게).
+        let animate = lastStyle != settings.visualStyle
+        lastStyle = settings.visualStyle
         for group in groups {
             guard let panel = group.panel else { continue }
-            fit(group, panel: panel, styleChanged: true)
+            fit(group, panel: panel, styleChanged: true, animate: animate)
         }
     }
 
@@ -435,7 +479,7 @@ final class WindowCoordinator {
     /// 지금 크기에서 가장 적게 바꿔 내용이 다 들어가게 한다.
     /// - 정사각형 모양(링·파이·링 안 숫자): 높이에 맞춰 정사각형
     /// - 나머지: 폭이 모자랄 때만 넓힌다
-    private func fit(_ group: FloatingGroup, panel: FloatingPanel, styleChanged: Bool) {
+    private func fit(_ group: FloatingGroup, panel: FloatingPanel, styleChanged: Bool, animate: Bool = true) {
         let style = settings.visualStyle
         let small = settings.showDigitsWithVisual && style.canShowSmallDigits
         let old = panel.frame
@@ -452,7 +496,7 @@ final class WindowCoordinator {
         updateMinSize(group)
         guard abs(w - old.width) > 0.5 || abs(h - old.height) > 0.5 else { return }
         let frame = NSRect(x: old.midX - w / 2, y: old.maxY - h, width: w, height: h)
-        panel.setFrame(frame, display: true, animate: styleChanged && panel.isVisible)
+        panel.setFrame(frame, display: true, animate: animate && styleChanged && panel.isVisible)
         panel.ensureOnScreen()
     }
 

@@ -281,10 +281,8 @@ final class MenuSlider: NSView {
         let label = NSTextField(labelWithString: title)
         label.font = .menuFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
-        let slider = NSSlider(value: value, minValue: range.lowerBound, maxValue: range.upperBound,
-                              target: self, action: #selector(changed(_:)))
-        slider.isContinuous = true
-        slider.controlSize = .small
+        // NSSlider는 macOS 26에서 SwiftUI로 그려져 메뉴 안에서는 끌리지 않는다. 직접 그리고 직접 끈다.
+        let slider = TrackSlider(value: value, range: range, onChange: onChange)
         let lowIcon = NSImageView(image: NSImage(systemSymbolName: low, accessibilityDescription: nil) ?? NSImage())
         let highIcon = NSImageView(image: NSImage(systemSymbolName: high, accessibilityDescription: nil) ?? NSImage())
         for icon in [lowIcon, highIcon] {
@@ -310,5 +308,70 @@ final class MenuSlider: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    @objc private func changed(_ sender: NSSlider) { onChange(sender.doubleValue) }
+}
+
+/// 메뉴 안에서도 끌리는 작은 슬라이더. 마우스를 누른 뒤 놓을 때까지 직접 따라간다.
+final class TrackSlider: NSView {
+    private var value: Double
+    private let range: ClosedRange<Double>
+    private let onChange: (Double) -> Void
+
+    init(value: Double, range: ClosedRange<Double>, onChange: @escaping (Double) -> Void) {
+        self.value = min(range.upperBound, max(range.lowerBound, value))
+        self.range = range
+        self.onChange = onChange
+        super.init(frame: NSRect(x: 0, y: 0, width: 160, height: 18))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.slider)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 18) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private var knob: CGFloat { 14 }
+    private var fraction: CGFloat {
+        CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let track = NSRect(x: knob / 2, y: bounds.midY - 2, width: bounds.width - knob, height: 4)
+        NSColor.tertiaryLabelColor.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2).fill()
+        var filled = track
+        filled.size.width = track.width * fraction
+        NSColor.controlAccentColor.setFill()
+        NSBezierPath(roundedRect: filled, xRadius: 2, yRadius: 2).fill()
+        let x = track.minX + track.width * fraction - knob / 2
+        let knobRect = NSRect(x: x, y: bounds.midY - knob / 2, width: knob, height: knob)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = .black.withAlphaComponent(0.3)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        shadow.set()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: knobRect).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        update(event)
+        // 메뉴가 이벤트를 가져가지 않게 놓을 때까지 여기서 직접 받는다.
+        while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            update(next)
+            if next.type == .leftMouseUp { break }
+        }
+    }
+
+    private func update(_ event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let width = max(1, bounds.width - knob)
+        let f = Double(min(1, max(0, (point.x - knob / 2) / width)))
+        value = range.lowerBound + f * (range.upperBound - range.lowerBound)
+        setAccessibilityValue(value)
+        needsDisplay = true
+        onChange(value)
+    }
 }

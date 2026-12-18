@@ -158,6 +158,17 @@ enum DebugVisualRender {
             panel.sendEvent(event)
         }
         out += "cmd-w hides: " + String(hidden) + "\n"
+        let sliderItem = MenuSlider.item(title: "Background", low: "circle.dotted", high: "circle.fill",
+                                         range: 0...1, value: 0.3) { _ in }
+        if let view = sliderItem.view {
+            view.setFrameSize(NSSize(width: 260, height: view.frame.height))
+            view.layoutSubtreeIfNeeded()
+            func dump(_ v: NSView, _ depth: Int) {
+                out += String(repeating: "  ", count: depth) + String(describing: type(of: v)) + " " + NSStringFromRect(v.frame) + "\n"
+                for sub in v.subviews { dump(sub, depth + 1) }
+            }
+            dump(view, 0)
+        }
         try? out.write(to: dir.appendingPathComponent("formats.txt"), atomically: true, encoding: .utf8)
     }
 }

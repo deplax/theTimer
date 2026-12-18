@@ -150,6 +150,10 @@ extension TimerPresentation {
     /// - 남은 시간 색 옵션: 그림이 있으면 숫자는 무채색, 마지막 1분만 코랄을 옅게.
     ///   숫자만 있는 모양이면 그림 대신 숫자에 같은 색을 반쯤만 입힌다.
     func digitColor(_ settings: AppSettings, hasGraphic: Bool) -> Color {
+        // 프리셋 색: 그림이 있으면 그림만, 숫자만 있으면 숫자에 옅게.
+        if tone == .normal, let tint {
+            return hasGraphic ? .primary : Color(nsColor: Palette.toward(tint.nsColor, amount: 0.65))
+        }
         guard case .timeLeft(let t) = tone else { return tone.color(settings, tint: tint) }
         if hasGraphic {
             return lastMinute ? Color(nsColor: Palette.toward(Palette.coral, amount: 0.75)) : .primary
@@ -200,7 +204,8 @@ extension TimerPresentation.Tone {
     /// nil이면 기본 글자색(메뉴바는 시스템이 맞춘다).
     func nsColor(_ settings: AppSettings, tint: AccentChoice? = nil) -> NSColor? {
         switch self {
-        case .normal, .dimmed, .idle: nil
+        case .normal, .dimmed: tint?.nsColor
+        case .idle: nil
         case .accent: (tint ?? settings.accent).nsColor
         case .rest: Palette.teal
         case .timeLeft(let t): Palette.timeLeft(t)
