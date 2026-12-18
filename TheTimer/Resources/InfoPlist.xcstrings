@@ -1,0 +1,64 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "NSCalendarsFullAccessUsageDescription": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 일정까지 타이머를 맞출 때만 캘린더를 읽음"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の予定までのタイマーを設定するときだけカレンダーを読み取ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在设置到下一个日程的计时器时读取你的日历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅在設定到下一個行程的計時器時讀取你的行事曆。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Timer solo lee tu calendario para crear un temporizador hasta tu próximo evento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Timer lit votre calendrier uniquement pour régler un minuteur jusqu’à votre prochain événement."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Timer liest deinen Kalender nur, um einen Timer bis zum nächsten Termin zu stellen."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O The Timer lê seu calendário só para criar um timer até o próximo evento."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Timer legge il calendario solo per impostare un timer fino al prossimo evento."
+          }
+        }
+      }
+    }
+  }
+}
