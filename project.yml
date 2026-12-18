@@ -1,0 +1,70 @@
+name: TheTimer
+options:
+  bundleIdPrefix: com.deplax
+  deploymentTarget:
+    macOS: "26.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+packages:
+  TimerCore:
+    path: Packages/TimerCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  TheTimer:
+    type: application
+    platform: macOS
+    sources:
+      - path: TheTimer
+    dependencies:
+      - package: TimerCore
+    entitlements:
+      path: TheTimer/Resources/TheTimer.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+    info:
+      path: TheTimer/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: The Timer
+        CFBundleName: The Timer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ko]
+        LSUIElement: true
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: "Copyright © 2026 deplax. All rights reserved."
+        CFBundleURLTypes:
+          - CFBundleURLName: com.deplax.thetimer
+            CFBundleURLSchemes: [thetimer]
+    settings:
+      base:
+        PRODUCT_NAME: TheTimer
+        PRODUCT_BUNDLE_IDENTIFIER: com.deplax.thetimer
+        INFOPLIST_KEY_CFBundleDisplayName: The Timer
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        COMBINE_HIDPI_IMAGES: YES
+schemes:
+  TheTimer:
+    build:
+      targets:
+        TheTimer: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: TimerCore/TimerCoreTests
+    archive:
+      config: Release
