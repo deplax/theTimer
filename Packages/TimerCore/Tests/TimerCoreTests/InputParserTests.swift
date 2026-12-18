@@ -33,7 +33,7 @@ private func duration(_ s: String) -> TimeInterval? {
         #expect(duration(input) == expected)
     }
 
-    @Test(arguments: ["", "abc", "5m garbage", "0", "0m", "30m 1h", "10s5", "1h 1h", "100h", "m", "-", "+", "1..5h"])
+    @Test(arguments: ["", "abc", "0", "0m", "30m 1h", "10s5", "1h 1h", "401d", "m", "-", "+", "1..5h"])
     func rejects(_ input: String) {
         #expect(InputParser.parse(input, now: at(14, 0), calendar: seoul) == nil)
     }
@@ -129,3 +129,55 @@ private func duration(_ s: String) -> TimeInterval? {
         #expect(InputParser.parse("25/5/5") == nil)
     }
 }
+
+@Suite struct ExtendedParsing {
+    private func parse(_ s: String) -> ParsedInput? { InputParser.parse(s, now: at(14, 0), calendar: seoul) }
+
+    @Test func names() {
+        #expect(parse("25m 빨래")?.name == "빨래")
+        #expect(parse("25m 빨래")?.command == .duration(1500))
+        #expect(parse("25m 빨래")?.canonical == "25m 빨래")
+        #expect(parse("회의 25m")?.name == "회의")
+        #expect(parse("25ㅡ 빨래")?.command == .duration(1500))      // 시간만 한글 자판 보정, 이름은 그대로
+        #expect(parse("25ㅡ 빨래")?.name == "빨래")
+        #expect(parse("3시 Standup")?.name == "Standup")
+        #expect(parse("pomo 공부")?.name == "공부")
+        #expect(parse("+5 abc") == nil)
+        let again = parse(parse("25m 빨래")!.canonical!)
+        #expect(again?.name == "빨래")
+    }
+
+    @Test func plans() {
+        #expect(parse("30s/10s x8")?.command == .cycle(focus: 30, rest: 10, rounds: 8))
+        #expect(parse("pomo x4")?.command == .cycle(focus: 1500, rest: 300, rounds: 4))
+        #expect(parse("20m x3")?.canonical == "20m x3")
+        guard case .plan(let p)? = parse("5m 준비 > 20m 운동 > 5m 휴식")?.command else { Issue.record(); return }
+        #expect(p.steps.map(\.name) == ["준비", "운동", "휴식"])
+        #expect(p.steps.map(\.isRest) == [false, false, true])
+        #expect(p.rounds == 1)
+        #expect(parse("5m 준비 > 20m 운동 > 5m 휴식")?.canonical == "5m 준비 > 20m 운동 > 5m 휴식")
+        #expect(parse("5m > 10m x2")?.canonical == "5m > 10m x2")
+        #expect(parse("5m > ") == nil)
+    }
+
+    @Test func keywords() {
+        #expect(parse("sw")?.command == .stopwatch)
+        #expect(parse("스톱워치")?.command == .stopwatch)
+        #expect(parse("다음 일정")?.command == .nextEvent)
+        #expect(parse("2d")?.command == .duration(2 * 86400))
+    }
+
+    @Test func dates() {
+        guard case .until(let d)? = parse("12월 25일")?.command else { Issue.record(); return }
+        #expect(hm(d) == (25, 0, 0))
+        guard case .until(let e)? = parse("2027-01-01 9am")?.command else { Issue.record(); return }
+        #expect(seoul.component(.year, from: e) == 2027)
+        #expect(hm(e) == (1, 9, 0))
+        #expect(parse("2027-01-01 9am")?.canonical == "2027-01-01 9:00")
+        // 지난 날짜는 내년으로
+        guard case .until(let f)? = parse("12-01")?.command else { Issue.record(); return }
+        #expect(seoul.component(.year, from: f) == 2027)
+        #expect(parse("2020-01-01") == nil)
+    }
+}
+
