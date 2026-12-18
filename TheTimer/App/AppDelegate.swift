@@ -108,9 +108,9 @@ struct URLCommand {
         case .toggle:
             controller.togglePause(target)
         case .stop:
-            controller.stop(target)
+            controller.delete(target)
         case .stopall:
-            controller.stopAll()
+            controller.deleteAll()
         case .new:
             AppDelegate.openInput?()
         case .show:

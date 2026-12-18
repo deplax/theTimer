@@ -112,6 +112,14 @@ public struct TimerSession: Codable, Equatable, Sendable {
         }
     }
     public var isFinished: Bool { if case .finished = status { true } else { false } }
+    /// 정지해서 처음으로 되돌린 상태(멈춤 + 한 번도 흐르지 않음).
+    public var isAtStart: Bool {
+        switch status {
+        case .paused(let remaining): stepIndex == 0 && remaining >= total - 0.5
+        case .countPaused(let elapsed): elapsed == 0 && laps.isEmpty
+        default: false
+        }
+    }
     public var isStopwatch: Bool {
         switch status {
         case .counting, .countPaused: true

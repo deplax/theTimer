@@ -33,10 +33,12 @@ public struct TimeFormat: Codable, Hashable, Sendable {
     public var unitLabels: Bool
     /// 남은 시간이 가장 작은 단위 하나보다 적어지면 한 단위 아래로 내려간다. (`1′` → `59″`, `1h` → `59′`)
     public var followUnits: Bool
+    /// 한 단위만 보일 때 붙는 기호를 뺀다. (`25′` → `25`, `40″` → `40`)
+    public var hideUnitMarks: Bool
 
     public init(largest: Unit = .days, smallest: Unit = .seconds, fractionDigits: Int = 0,
                 padLeading: Bool = false, hideZeroLeading: Bool = true, unitLabels: Bool = false,
-                followUnits: Bool = true) {
+                followUnits: Bool = true, hideUnitMarks: Bool = false) {
         self.largest = max(largest, smallest)
         self.smallest = min(largest, smallest)
         self.fractionDigits = min(3, max(0, fractionDigits))
@@ -44,10 +46,11 @@ public struct TimeFormat: Codable, Hashable, Sendable {
         self.hideZeroLeading = hideZeroLeading
         self.unitLabels = unitLabels
         self.followUnits = followUnits
+        self.hideUnitMarks = hideUnitMarks
     }
 
     private enum CodingKeys: String, CodingKey {
-        case largest, smallest, fractionDigits, padLeading, hideZeroLeading, unitLabels, followUnits
+        case largest, smallest, fractionDigits, padLeading, hideZeroLeading, unitLabels, followUnits, hideUnitMarks
     }
 
     /// 예전에 저장한 형식(새 항목 없음)도 읽는다.
@@ -59,7 +62,8 @@ public struct TimeFormat: Codable, Hashable, Sendable {
                   padLeading: try c.decodeIfPresent(Bool.self, forKey: .padLeading) ?? false,
                   hideZeroLeading: try c.decodeIfPresent(Bool.self, forKey: .hideZeroLeading) ?? true,
                   unitLabels: try c.decodeIfPresent(Bool.self, forKey: .unitLabels) ?? false,
-                  followUnits: try c.decodeIfPresent(Bool.self, forKey: .followUnits) ?? true)
+                  followUnits: try c.decodeIfPresent(Bool.self, forKey: .followUnits) ?? true,
+                  hideUnitMarks: try c.decodeIfPresent(Bool.self, forKey: .hideUnitMarks) ?? false)
     }
 
     /// 남은 시간에 맞춘 형식. 가장 작은 단위 하나보다 적게 남으면 그 아래 단위 하나만 보인다.
@@ -163,6 +167,7 @@ public enum TimeFormatter {
 
         if units.count == 1, let unit = units.first, let value = values.first {
             let number = format.padLeading ? String(format: "%02d", value) : "\(value)"
+            if format.hideUnitMarks { return number + fractionText }
             switch unit {
             case .days: return number + "d"
             case .hours: return number + "h"

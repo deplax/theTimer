@@ -158,6 +158,25 @@ enum DebugVisualRender {
             panel.sendEvent(event)
         }
         out += "cmd-w hides: " + String(hidden) + "\n"
+        var newTimer = false
+        panel.onNewTimer = { newTimer = true }
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                        windowNumber: panel.windowNumber, context: nil, characters: "n",
+                                        charactersIgnoringModifiers: "n", isARepeat: false, keyCode: 45) {
+            panel.sendEvent(event)
+        }
+        out += "cmd-n new timer: " + String(newTimer) + "\n"
+        // 정지 = 처음으로: 25분 타이머를 3분 돌린 뒤 정지한 상태
+        var m = TimerMachine()
+        let t0 = Date.now
+        if let parsed = InputParser.parse("25m", now: t0) {
+            m.apply(parsed, now: t0)
+            out += "fresh at start: \(m.session?.isAtStart ?? false)\n"
+            m.pause(now: t0.addingTimeInterval(180))
+            out += "paused mid at start: \(m.session?.isAtStart ?? true)\n"
+            var r = TimerMachine(); r.apply(parsed, now: t0); r.pause(now: t0)
+            out += "stopped at start: \(r.session?.isAtStart ?? false) shows " + TimeFormatter.countdown(r.session?.remaining(at: t0) ?? 0) + "\n"
+        }
         // 스크롤로 넘기기: 휠(줄 단위) 3칸, 부드러운 스크롤(픽셀 단위, 단계 없음) 3번
         var pages: [Int] = []
         panel.onPage = { pages.append($0) }

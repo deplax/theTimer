@@ -134,6 +134,15 @@ private let minutes = TimeFormat(largest: .minutes, smallest: .minutes)
 private let seconds = TimeFormat(largest: .seconds, smallest: .seconds)
 
 @Suite struct FormatterTests {
+    @Test func hideUnitMarks() throws {
+        let f = TimeFormat(largest: .minutes, smallest: .minutes, hideUnitMarks: true)
+        #expect(TimeFormatter.countdown(25 * 60, format: f) == "25")
+        #expect(TimeFormatter.countdown(40, format: f) == "40")
+        #expect(TimeFormatter.countdown(65, format: TimeFormat(hideUnitMarks: true)) == "1:05")
+        let old = try JSONDecoder().decode(TimeFormat.self, from: Data(#"{"largest":1,"smallest":1}"#.utf8))
+        #expect(old.hideUnitMarks == false)
+    }
+
     @Test func followUnits() {
         let m = TimeFormat(largest: .minutes, smallest: .minutes)
         #expect(TimeFormatter.countdown(61, format: m) == "2′")

@@ -304,11 +304,14 @@ struct FloatingTimerView: View {
                 entries.append((4, 0, BarButton(session.isPaused ? "play.fill" : "pause.fill",
                                                 session.isPaused ? "Resume" : "Pause") { controller.togglePause(item?.id) }))
             }
-            entries.append((5, 2, BarButton("stop.fill", "Stop") { controller.stop(item?.id) }))
-        } else {
-            entries.append((4, 0, BarButton("plus", "New Timer") { beginInput("") }))
+            if !session.isAtStart {
+                entries.append((5, 2, BarButton("stop.fill", "Stop") { controller.stop(item?.id) }))
+            }
+            entries.append((6, 5, BarButton("trash", "Delete") { controller.delete(item?.id) }))
         }
-        entries.append((8, 1, BarButton("slider.horizontal.3", "Options") { windows.showMenu(group) }))
+        // 새 타이머는 늘 맨 앞에(⌘N). 이 창에 하나 더 쌓인다.
+        entries.append((1, item == nil ? 0 : 1, BarButton("plus", "New Timer (⌘N)") { beginInput("") }))
+        entries.append((8, 2, BarButton("slider.horizontal.3", "Options") { windows.showMenu(group) }))
         let fits = max(1, Int((size.width * 0.6) / (s + 4)))
         let kept = entries.sorted { $0.priority < $1.priority }.prefix(fits).sorted { $0.order < $1.order }
         let pad = max(4, size.height * 0.06)

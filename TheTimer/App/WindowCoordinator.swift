@@ -418,6 +418,7 @@ final class WindowCoordinator {
             self?.movedPanel = panel
             self?.updateDropPreview()
         }
+        panel.onNewTimer = { [weak group] in group?.ui.inputRequests += 1 }
         panel.canLift = { [weak group] in (group?.timerIDs.count ?? 0) > 1 }
         panel.onLift = { [weak self, weak group] phase in
             guard let self, let group else { return }

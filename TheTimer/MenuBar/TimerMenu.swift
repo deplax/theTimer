@@ -24,7 +24,10 @@ enum TimerMenu {
                 addActions(for: item, to: menu, controller: controller, windows: windows, inline: true)
                 menu.addItem(.separator())
             }
-            menu.addItem(item(String(localized: "New Timer…"), symbol: "plus.circle") { group.ui.inputRequests += 1 })
+            let new = item(String(localized: "New Timer…"), symbol: "plus.circle") { group.ui.inputRequests += 1 }
+            new.keyEquivalent = "n"
+            new.keyEquivalentModifierMask = .command
+            menu.addItem(new)
             if group.timerIDs.count > 1 {
                 menu.addItem(item(String(localized: "Move to New Window"), symbol: "rectangle.on.rectangle") {
                     windows.detachCurrent(group)
@@ -49,7 +52,7 @@ enum TimerMenu {
                 if controller.pinnedID == timer.id { entry.state = .on }
                 menu.addItem(entry)
             }
-            menu.addItem(item(String(localized: "Stop All"), symbol: "xmark.circle") { controller.stopAll() })
+            menu.addItem(item(String(localized: "Delete All"), symbol: "trash") { controller.deleteAll() })
             menu.addItem(.separator())
         }
 
@@ -236,7 +239,10 @@ enum TimerMenu {
             menu.addItem(pin)
         }
         menu.addItem(item(String(localized: "Presentation Mode"), symbol: "rectangle.inset.filled") { windows.present(id) })
-        menu.addItem(item(String(localized: "Stop"), symbol: "xmark") { controller.stop(id) })
+        if !session.isAtStart {
+            menu.addItem(item(String(localized: "Stop"), symbol: "stop") { controller.stop(id) })
+        }
+        menu.addItem(item(String(localized: "Delete"), symbol: "trash") { controller.delete(id) })
     }
 
     private static func item(_ title: String, symbol: String?, action: @escaping @MainActor () -> Void) -> NSMenuItem {

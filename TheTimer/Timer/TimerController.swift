@@ -118,7 +118,7 @@ final class TimerController {
     /// 새 타이머를 넣거나(target이 없으면) 그 타이머를 바꾼다.
     @discardableResult
     private func place(_ machine: TimerMachine, target: UUID?, now: Date, tint: String?, sound: String?,
-                       id newID: UUID = UUID()) -> UUID {
+                       id newID: UUID = UUID(), announce: Bool = true) -> UUID {
         let id: UUID
         if let target, let index = items.firstIndex(where: { $0.id == target }) {
             finishRecord(items[index], completed: false, at: now)
@@ -137,7 +137,7 @@ final class TimerController {
         lastRemaining[id] = nil
         Task { await notifications.requestAuthorizationIfNeeded() }
         stateChanged(reschedule: true)
-        if let session = item(id)?.session {
+        if announce, let session = item(id)?.session {
             Shortcuts.run(settings.shortcutOnStart, input: session.name ?? session.canonical)
         }
         return id
@@ -214,13 +214,29 @@ final class TimerController {
                target: id, tint: item.tint, sound: item.sound)
     }
 
+    /// 정지: 타이머를 지우지 않고 처음 상태(멈춤)로 되돌린다. 다시 누르면 처음부터 시작.
     func stop(_ id: UUID? = nil) {
+        guard let id = id ?? primaryID, let item = item(id), let session = item.session else { return }
+        let now = Date.now
+        let canonical = session.canonical.isEmpty ? InputParser.durationCanonical(session.total) : session.canonical
+        var machine = TimerMachine()
+        guard let parsed = InputParser.parse(canonical, now: now, defaultCycle: settings.repeatCycle),
+              machine.apply(parsed, now: now), machine.pause(now: now) else {
+            delete(id)
+            return
+        }
+        place(machine, target: id, now: now, tint: item.tint, sound: item.sound, announce: false)
+        if let index = items.firstIndex(where: { $0.id == id }) { items[index].pausedAt = now }
+    }
+
+    /// 삭제: 타이머를 없앤다.
+    func delete(_ id: UUID? = nil) {
         guard let id = id ?? primaryID else { return }
         remove(id, record: true)
         stateChanged(reschedule: true)
     }
 
-    func stopAll() {
+    func deleteAll() {
         for item in items { remove(item.id, record: true) }
         stateChanged(reschedule: true)
     }

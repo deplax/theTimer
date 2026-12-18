@@ -10,6 +10,8 @@ final class FloatingPanel: NSPanel {
     var onMoved: (() -> Void)?
     /// ⌥ 누른 채 끌기: 지금 보이는 타이머만 떼어 새 창으로. 떼었으면 true.
     var onTearOff: ((NSEvent) -> Bool)?
+    /// ⌘N: 이 창에 새 타이머 입력
+    var onNewTimer: (() -> Void)?
 
     /// 길게 눌러 카드 들기. 쌓인 타이머가 있을 때만(canLift).
     enum LiftPhase { case began, moved(CGSize), ended }
@@ -70,6 +72,8 @@ final class FloatingPanel: NSPanel {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "w":
             onHide?()
+        case "n":
+            onNewTimer?()
         case "q":
             NSApp.terminate(nil)
         case "=", "+":

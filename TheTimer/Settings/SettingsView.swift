@@ -92,6 +92,7 @@ struct BasicSettings: View {
                                 var f = preset.format
                                 f.padLeading = settings.timeFormat.padLeading
                                 f.unitLabels = settings.timeFormat.unitLabels
+                                f.hideUnitMarks = settings.timeFormat.hideUnitMarks
                                 f.hideZeroLeading = settings.timeFormat.hideZeroLeading
                                 settings.timeFormat = f
                             } label: {
@@ -102,6 +103,12 @@ struct BasicSettings: View {
                             settings.timeFormat.padLeading.toggle()
                         } label: {
                             Label { Text(verbatim: "01:00") } icon: { Image(systemName: "0.square") }
+                        }
+                        // 단위 기호 빼기: 25′ → 25
+                        Chip(selected: settings.timeFormat.hideUnitMarks, help: "No unit marks (25′ → 25)") {
+                            settings.timeFormat.hideUnitMarks.toggle()
+                        } label: {
+                            Label { Text(verbatim: "25′ → 25") } icon: { Image(systemName: "character.cursor.ibeam") }
                         }
                     }
                 }
@@ -182,6 +189,7 @@ struct BasicSettings: View {
         var f = format
         f.padLeading = settings.timeFormat.padLeading
         f.unitLabels = settings.timeFormat.unitLabels
+        f.hideUnitMarks = settings.timeFormat.hideUnitMarks
         return TimeFormatter.countdown(3930.25, format: f)
     }
 
@@ -517,6 +525,7 @@ private struct FormatTab: View {
                         var f = preset.format
                         f.padLeading = settings.timeFormat.padLeading
                         f.unitLabels = settings.timeFormat.unitLabels
+                        f.hideUnitMarks = settings.timeFormat.hideUnitMarks
                         f.hideZeroLeading = settings.timeFormat.hideZeroLeading
                         settings.timeFormat = f
                     } label: {
@@ -565,6 +574,8 @@ private struct FormatTab: View {
                 Toggle("Leading zero (01:00)", isOn: $settings.timeFormat.padLeading)
                 Toggle("Hide empty leading units (0:09:30 → 9:30)", isOn: $settings.timeFormat.hideZeroLeading)
                 Toggle("Unit letters (1h 05m)", isOn: $settings.timeFormat.unitLabels)
+                Toggle("No unit marks (25′ → 25)", isOn: $settings.timeFormat.hideUnitMarks)
+                    .disabled(settings.timeFormat.unitLabels)
                 Toggle("Blink colon every second", isOn: $settings.blinkColon)
                     .disabled(settings.timeFormat.smallest != .seconds || settings.timeFormat.unitLabels)
                 if settings.timeFormat.effectiveFractionDigits > 0 {
@@ -580,6 +591,7 @@ private struct FormatTab: View {
         var f = preset
         f.padLeading = settings.timeFormat.padLeading
         f.unitLabels = settings.timeFormat.unitLabels
+        f.hideUnitMarks = settings.timeFormat.hideUnitMarks
         return TimeFormatter.countdown(3930.25, format: f)
     }
 }

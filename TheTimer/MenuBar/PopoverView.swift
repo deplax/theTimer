@@ -252,7 +252,10 @@ private struct TimerRow: View {
                         }
                     }
                 }
-                icon("xmark", "Stop") { controller.stop(item.id) }
+                if item.session?.isAtStart != true {
+                    icon("stop.fill", "Stop") { controller.stop(item.id) }
+                }
+                icon("trash", "Delete") { controller.delete(item.id) }
             }
         }
         .padding(.horizontal, large ? 0 : 6)
@@ -271,7 +274,10 @@ private struct TimerRow: View {
             Button("+5 min") { controller.adjust(item.id, by: 300) }
             Button("Presentation Mode", action: present)
             Divider()
-            Button("Stop") { controller.stop(item.id) }
+            if item.session?.isAtStart != true {
+                Button("Stop") { controller.stop(item.id) }
+            }
+            Button("Delete", role: .destructive) { controller.delete(item.id) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(p.accessibilityLabel)

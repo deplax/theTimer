@@ -46,7 +46,7 @@ struct StopTimerIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        TimerController.shared.stop()
+        TimerController.shared.delete()
         return .result()
     }
 }
@@ -84,7 +84,7 @@ struct StopAllTimersIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        TimerController.shared.stopAll()
+        TimerController.shared.deleteAll()
         return .result()
     }
 }
