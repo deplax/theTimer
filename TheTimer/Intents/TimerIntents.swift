@@ -5,21 +5,28 @@ import TimerCore
 
 struct StartTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Timer"
-    static let description = IntentDescription("Starts a timer. Accepts the same input as the app: 25, 1h 30m, 15:30, 3pm, 25/5.")
+    static let description = IntentDescription("Starts a new timer. Accepts the same input as the app: 25, 1h 30m, 15:30, 3pm, 25/5, sw.")
 
     @Parameter(title: "Duration or Time", requestValueDialog: "How long? (25, 1h 30m, 15:30…)")
     var input: String
 
+    @Parameter(title: "Name")
+    var name: String?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("Start a timer for \(\.$input)")
+        Summary("Start a timer for \(\.$input)") {
+            \.$name
+        }
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard TimerController.shared.submit(input) else {
+        let text = [input, name].compactMap { $0 }.joined(separator: " ")
+        guard let id = TimerController.shared.submit(text) else {
             throw $input.needsValueError("I couldn't read that. Try 25, 1h 30m or 15:30.")
         }
-        let p = TimerPresentation(controller: .shared, settings: .shared)
+        let p = TimerPresentation(item: TimerController.shared.item(id), controller: .shared, settings: .shared,
+                                  menuBar: true)
         return .result(dialog: "Timer started: \(p.text)")
     }
 }
@@ -56,7 +63,7 @@ struct AddTimeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        TimerController.shared.adjust(by: TimeInterval(minutes * 60))
+        TimerController.shared.adjust(nil, by: TimeInterval(minutes * 60))
         return .result()
     }
 }
@@ -66,8 +73,29 @@ struct TimeLeftIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let p = TimerPresentation(controller: .shared, settings: .shared)
+        let p = TimerPresentation(item: TimerController.shared.primary, controller: .shared, settings: .shared,
+                                  menuBar: true)
         return .result(value: p.text, dialog: "\(p.accessibilityLabel)")
+    }
+}
+
+struct StopAllTimersIntent: AppIntent {
+    static let title: LocalizedStringResource = "Stop All Timers"
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        TimerController.shared.stopAll()
+        return .result()
+    }
+}
+
+struct StartStopwatchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Stopwatch"
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        TimerController.shared.submit("sw")
+        return .result()
     }
 }
 
@@ -82,6 +110,9 @@ struct TheTimerShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StopTimerIntent(),
                     phrases: ["Stop \(.applicationName)"],
                     shortTitle: "Stop Timer", systemImageName: "stop")
+        AppShortcut(intent: StartStopwatchIntent(),
+                    phrases: ["Start a stopwatch in \(.applicationName)"],
+                    shortTitle: "Stopwatch", systemImageName: "stopwatch")
         AppShortcut(intent: TimeLeftIntent(),
                     phrases: ["How much time is left in \(.applicationName)"],
                     shortTitle: "Time Left", systemImageName: "hourglass")

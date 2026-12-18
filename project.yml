@@ -19,12 +19,18 @@ targets:
     platform: macOS
     sources:
       - path: TheTimer
+      - path: Shared
     dependencies:
       - package: TimerCore
+      - target: TheTimerWidgets
+        embed: true
     entitlements:
       path: TheTimer/Resources/TheTimer.entitlements
       properties:
         com.apple.security.app-sandbox: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.application-groups: ["$(TeamIdentifierPrefix)com.deplax.thetimer"]
     info:
       path: TheTimer/Resources/Info.plist
       properties:
@@ -33,7 +39,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, ko]
+        CFBundleLocalizations: [en, ko, ja, zh-Hans, zh-Hant, es, fr, de, pt-BR, it]
+        NSCalendarsFullAccessUsageDescription: "The Timer reads your calendar only to start a timer until your next event."
+        TheTimerAppGroup: "$(TeamIdentifierPrefix)com.deplax.thetimer"
         LSUIElement: true
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.productivity
@@ -55,6 +63,35 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         COMBINE_HIDPI_IMAGES: YES
+  TheTimerWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: TheTimerWidgets
+      - path: Shared
+    entitlements:
+      path: TheTimerWidgets/TheTimerWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: ["$(TeamIdentifierPrefix)com.deplax.thetimer"]
+    info:
+      path: TheTimerWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: The Timer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        TheTimerAppGroup: "$(TeamIdentifierPrefix)com.deplax.thetimer"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: TheTimerWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.deplax.thetimer.widgets
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 schemes:
   TheTimer:
     build:

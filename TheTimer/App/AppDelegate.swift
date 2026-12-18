@@ -6,14 +6,28 @@ import TimerCore
 /// (이전 앱의 B6·B7: 트레이 아이콘을 지우면 돌아올 길이 없고, 창 닫기 동작이 서로 충돌하던 문제)
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
+    /// 입력 패널을 연다(제어 센터의 "새 타이머" 등).
+    static var openInput: (@MainActor () -> Void)?
     private var windows: WindowCoordinator?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if DebugVisualRender.isRequested {
+            DebugVisualRender.run()
+            return
+        }
+        if DebugNotificationTest.isRequested {
+            DebugNotificationTest.shared.run()
+            return
+        }
+        #endif
         let controller = TimerController.shared
         let settings = AppSettings.shared
         let windows = WindowCoordinator(controller: controller, settings: settings)
         self.windows = windows
         statusItem = StatusItemController(controller: controller, settings: settings, windows: windows)
+        AppDelegate.openInput = { [weak self] in self?.statusItem?.openPopover() }
+        MainMenu.install { [weak windows] in windows?.showSettings() }
         #if DEBUG
         DebugSnapshot.runIfRequested { [weak self] target in
             switch target {
@@ -53,10 +67,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// `thetimer://start?d=25m`, `thetimer://start/25m`, `thetimer://pause`, `resume`, `toggle`,
-/// `stop`, `add?d=5m`, `show`
+/// `thetimer://start?d=25m&name=Tea`, `thetimer://start/25m`, `thetimer://pause`, `resume`, `toggle`,
+/// `stop`, `stopall`, `add?d=5m`, `show`, `stopwatch`
+/// 이름(`name=`)을 주면 그 이름의 타이머에, 없으면 기본 타이머(메뉴바에 보이는 것)에 적용한다.
 struct URLCommand {
-    enum Kind: String { case start, pause, resume, toggle, stop, add, show }
+    enum Kind: String { case start, pause, resume, toggle, stop, stopall, add, show, stopwatch, new }
     let kind: Kind
     let argument: String?
 
@@ -68,26 +83,36 @@ struct URLCommand {
         let fromQuery = query?.first { ["d", "duration", "t", "time"].contains($0.name) }?.value
         let fromPath = url.pathComponents.dropFirst().first.flatMap { $0.removingPercentEncoding }
         argument = fromQuery ?? fromPath
+        name = query?.first { $0.name == "name" }?.value
     }
 
+    let name: String?
+
     func perform(on controller: TimerController, windows: WindowCoordinator?) {
+        let target = name.flatMap { n in controller.items.last { $0.session?.name == n }?.id } ?? controller.primaryID
         switch kind {
         case .start:
-            if let argument { controller.submit(argument) }
+            if let argument { controller.submit([argument, name].compactMap { $0 }.joined(separator: " ")) }
+        case .stopwatch:
+            controller.submit(["sw", name].compactMap { $0 }.joined(separator: " "))
         case .add:
             // "5m"은 더하기, "-5m"은 빼기. 입력창의 +5 / -5와 같은 규칙.
             if let argument {
                 let signed = argument.hasPrefix("-") || argument.hasPrefix("+") ? argument : "+" + argument
-                controller.submit(signed)
+                controller.submit(signed, target: target)
             }
         case .pause:
-            if controller.session?.isRunning == true { controller.togglePause() }
+            if controller.session(target)?.isRunning == true { controller.togglePause(target) }
         case .resume:
-            if controller.session?.isPaused == true { controller.togglePause() }
+            if controller.session(target)?.isPaused == true { controller.togglePause(target) }
         case .toggle:
-            controller.togglePause()
+            controller.togglePause(target)
         case .stop:
-            controller.stop()
+            controller.stop(target)
+        case .stopall:
+            controller.stopAll()
+        case .new:
+            AppDelegate.openInput?()
         case .show:
             if AppSettings.shared.showFloatingWindow == false { windows?.toggleFloating() }
         }
