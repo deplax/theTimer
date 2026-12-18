@@ -24,6 +24,7 @@ final class FloatingPanel: NSPanel {
     /// 휠·트랙패드로 넘기기: 한 번의 쓸기(또는 휠 한 칸)에 한 장만.
     private var pagedThisGesture = false
     private var lastWheelPage = Date.distantPast
+    private var lastScrollEvent = Date.distantPast
     private var pageAccumulator: CGFloat = 0
     var onScale: ((CGFloat) -> Void)?
     var onOpacityScroll: ((Double) -> Void)?
@@ -135,9 +136,19 @@ final class FloatingPanel: NSPanel {
         var delta = horizontal ? -event.scrollingDeltaX : -event.scrollingDeltaY
         if !horizontal, event.isDirectionInvertedFromDevice { delta = -delta }
         if event.hasPreciseScrollingDeltas {
-            if event.phase == .began || event.phase == .mayBegin {
+            // 새 쓸기의 시작: 트랙패드는 began을 알려 주지만, 부드러운 스크롤 마우스는 단계 정보가 없다.
+            // 그때는 잠깐(0.25초) 쉬었다가 다시 굴리면 새 스크롤로 본다.
+            let now = Date.now
+            if event.phase == .began || event.phase == .mayBegin
+                || (event.phase == [] && now.timeIntervalSince(lastScrollEvent) > 0.25) {
                 pageAccumulator = 0
                 pagedThisGesture = false
+            }
+            lastScrollEvent = now
+            // 단계 정보 없이 계속 굴리는 경우에도 꽤 굴렸으면 한 장 더(0.4초 간격).
+            if event.phase == [], pagedThisGesture, now.timeIntervalSince(lastWheelPage) > 0.4 {
+                pagedThisGesture = false
+                pageAccumulator = 0
             }
             guard !pagedThisGesture else { return true }
             pageAccumulator += delta
@@ -145,6 +156,7 @@ final class FloatingPanel: NSPanel {
                 onPage?(pageAccumulator > 0 ? 1 : -1)
                 pagedThisGesture = true
                 pageAccumulator = 0
+                lastWheelPage = now
             }
         } else if delta != 0, Date.now.timeIntervalSince(lastWheelPage) > 0.12 {
             onPage?(delta > 0 ? 1 : -1)

@@ -158,6 +158,34 @@ enum DebugVisualRender {
             panel.sendEvent(event)
         }
         out += "cmd-w hides: " + String(hidden) + "\n"
+        // 스크롤로 넘기기: 휠(줄 단위) 3칸, 부드러운 스크롤(픽셀 단위, 단계 없음) 3번
+        var pages: [Int] = []
+        panel.onPage = { pages.append($0) }
+        func scroll(lines: Int32, pixels: Int32, precise: Bool) {
+            let unit: CGScrollEventUnit = precise ? .pixel : .line
+            guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: unit, wheelCount: 1,
+                                   wheel1: precise ? pixels : lines, wheel2: 0, wheel3: 0),
+                  let event = NSEvent(cgEvent: cg) else { out += "scroll event nil\n"; return }
+            out += "scroll type=\(event.type.rawValue) dy=\(event.scrollingDeltaY) precise=\(event.hasPreciseScrollingDeltas) phase=\(event.phase.rawValue) momentum=\(event.momentumPhase.rawValue)\n"
+            panel.sendEvent(event)
+        }
+        for _ in 0..<3 {
+            scroll(lines: -1, pixels: 0, precise: false)
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        out += "wheel pages: \(pages)\n"
+        pages = []
+        for _ in 0..<3 {
+            for _ in 0..<4 { scroll(lines: 0, pixels: -12, precise: true) }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        out += "smooth pages: \(pages)\n"
+        pages = []
+        for _ in 0..<30 {
+            scroll(lines: 0, pixels: -10, precise: true)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        out += "smooth continuous 1.5s pages: \(pages)\n"
         let sliderItem = MenuSlider.item(title: "Background", low: "circle.dotted", high: "circle.fill",
                                          range: 0...1, value: 0.3) { _ in }
         if let view = sliderItem.view {
