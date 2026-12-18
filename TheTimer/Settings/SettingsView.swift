@@ -62,9 +62,6 @@ private struct GeneralTab: View {
             Section("Floating Timer") {
                 Toggle("Show floating timer", isOn: $settings.showFloatingWindow)
                 Toggle("Keep on top", isOn: $settings.alwaysOnTop)
-                LabeledContent("Opacity") {
-                    Slider(value: $settings.windowOpacity, in: 0.2...1)
-                }
                 Picker("New timers open", selection: $settings.newTimerPlacement) {
                     ForEach(NewTimerPlacement.allCases) { Text($0.title).tag($0) }
                 }
@@ -156,7 +153,7 @@ struct SettingsPreview: View {
             TimerVisual(presentation: p, settings: settings, size: CGSize(width: w, height: height),
                         cornerRadius: 24, fractionAt: { _ in p.remainingFraction })
                 .frame(width: w, height: height)
-                .themedBackground(settings.theme, cornerRadius: 24)
+                .themedBackground(settings.theme, cornerRadius: 24, strength: settings.backgroundStrength)
             Spacer()
         }
         .padding(.vertical, 6)

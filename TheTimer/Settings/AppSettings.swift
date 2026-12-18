@@ -20,6 +20,25 @@ enum ThemeKind: String, CaseIterable, Identifiable {
 
     var isGlass: Bool { self == .glassClear || self == .glassRegular }
 
+    /// 테마마다 보기 좋은 배경 진하기(0~1). 유리는 위에 덧칠하는 양, 나머지는 바탕 자체의 진하기.
+    var defaultBackground: Double {
+        switch self {
+        case .glassClear: 0.2
+        case .glassRegular: 0.1
+        case .digitsOnly: 0
+        case .solidDark, .solidLight, .system: 1
+        }
+    }
+
+    /// 테마마다 보기 좋은 글자 크기(배율).
+    var defaultTextScale: Double {
+        switch self {
+        case .glassClear, .glassRegular: 1
+        case .digitsOnly: 1.08
+        case .solidDark, .solidLight, .system: 0.94
+        }
+    }
+
     /// 메뉴바 입력 패널처럼 바탕이 꼭 있어야 하는 곳에서 쓸 테마. "숫자만"은 바탕이 없으므로 유리로 바꾼다.
     var withBackground: ThemeKind { self == .digitsOnly ? .glassRegular : self }
 }
@@ -306,7 +325,9 @@ final class AppSettings {
 
     var showFloatingWindow: Bool { didSet { save(showFloatingWindow, "showFloatingWindow") } }
     var alwaysOnTop: Bool { didSet { save(alwaysOnTop, "alwaysOnTop") } }
-    var windowOpacity: Double { didSet { save(windowOpacity, "windowOpacity") } }
+    /// 테마별 배경 진하기·글자 크기. 값이 없으면 테마 기본값.
+    var backgroundLevels: [String: Double] { didSet { saveJSON(backgroundLevels, "backgroundLevels") } }
+    var textScales: [String: Double] { didSet { saveJSON(textScales, "textScales") } }
     var newTimerPlacement: NewTimerPlacement { didSet { save(newTimerPlacement.rawValue, "newTimerPlacement") } }
 
     /// 시작할 때·끝날 때 실행할 단축어 이름(비어 있으면 안 함)
@@ -366,7 +387,8 @@ final class AppSettings {
         scrollStepMinutes = int("scrollStepMinutes", 1)
         showFloatingWindow = bool("showFloatingWindow", false)
         alwaysOnTop = bool("alwaysOnTop", true)
-        windowOpacity = defaults.object(forKey: "windowOpacity") as? Double ?? 1.0
+        backgroundLevels = json("backgroundLevels", [String: Double]())
+        textScales = json("textScales", [String: Double]())
         newTimerPlacement = value("newTimerPlacement", NewTimerPlacement.stack)
         shortcutOnStart = defaults.string(forKey: "shortcutOnStart") ?? ""
         shortcutOnFinish = defaults.string(forKey: "shortcutOnFinish") ?? ""
@@ -375,6 +397,35 @@ final class AppSettings {
         presets = json("presets", [Preset]())
         focusFilterMute = bool("focusFilterMute", false)
         focusFilterHideFloating = bool("focusFilterHideFloating", false)
+    }
+
+    /// 지금 테마의 배경 진하기(0~1)
+    var backgroundStrength: Double {
+        get { backgroundLevels[theme.rawValue] ?? theme.defaultBackground }
+        set { backgroundLevels[theme.rawValue] = min(1, max(0, newValue)) }
+    }
+
+    /// 지금 테마의 글자 크기 배율(0.7~1.3)
+    var textScale: Double {
+        get { textScales[theme.rawValue] ?? theme.defaultTextScale }
+        set { textScales[theme.rawValue] = min(1.3, max(0.7, newValue)) }
+    }
+
+    /// 지금 테마의 배경 진하기·글자 크기가 기본값인지
+    var looksDefault: Bool { backgroundLevels[theme.rawValue] == nil && textScales[theme.rawValue] == nil }
+
+    func resetLook() {
+        backgroundLevels[theme.rawValue] = nil
+        textScales[theme.rawValue] = nil
+    }
+
+    /// 바탕이 옅어서 숫자가 배경화면에 묻힐 수 있으면 숫자에 그림자를 준다.
+    var digitsNeedShadow: Bool {
+        switch theme {
+        case .digitsOnly: backgroundStrength < 0.5
+        case .glassClear, .glassRegular: false
+        case .solidDark, .solidLight, .system: backgroundStrength < 0.4
+        }
     }
 
     /// 지금 소리를 내도 되는지(음소거·집중 모드 필터)

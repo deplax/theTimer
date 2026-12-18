@@ -6,8 +6,6 @@ import TimerCore
 final class FloatingUIState {
     /// 늘어날 때마다 입력 모드를 연다. (우클릭 메뉴의 "새 타이머…")
     var inputRequests = 0
-    /// 불투명도 슬라이더가 열려 있는 동안에는 마우스가 창을 벗어나도 버튼을 숨기지 않는다.
-    var showingOpacity = false
     /// 이 창을 끌고 있다: 살짝 투명하게.
     var isDragging = false
     /// 다른 창이 이 창 위에 있다: 놓으면 들어올 타이머 수(0이면 아님).
@@ -119,23 +117,21 @@ struct FloatingTimerView: View {
                         .id(group.currentID)
                         .transition(.push(from: pageDirection > 0 ? .trailing : .leading))
                     labels(height: geo.size.height)
-                    if group.timerIDs.count + ui.dropPreview > 1 { pageDots(height: geo.size.height) }
-                }
-                if (hovering || ui.showingOpacity) && !inputMode {
-                    windowControls(height: geo.size.height)
-                        .transition(.opacity)
-                    if group.timerIDs.count > 1 {
-                        pageArrows(height: geo.size.height)
+                    // 마우스를 올리면 점 자리에 조작 캡슐이 뜬다.
+                    if group.timerIDs.count + ui.dropPreview > 1 && (!hovering || ui.dropPreview > 0) {
+                        pageDots(height: geo.size.height)
                             .transition(.opacity)
                     }
-                    hoverControls(height: geo.size.height)
-                        .transition(.opacity)
+                }
+                if hovering && !inputMode && ui.dropPreview == 0 && !ui.isDragging {
+                    controlBar(size: geo.size)
+                        .transition(.opacity.combined(with: .offset(y: 6)))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .themedBackground(settings.theme, cornerRadius: radius)
+            .themedBackground(settings.theme, cornerRadius: radius, strength: settings.backgroundStrength)
             // 다른 창을 이 위로 끌어 왔다: 놓으면 합쳐진다는 테두리
             .overlay {
                 if ui.dropPreview > 0 {
@@ -182,7 +178,7 @@ struct FloatingTimerView: View {
                         .font(.system(size: max(9, height * 0.095), weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .shadow(color: settings.theme == .digitsOnly ? .black.opacity(0.6) : .clear, radius: 2)
+                        .shadow(color: settings.digitsNeedShadow ? .black.opacity(0.6) : .clear, radius: 2)
                     Spacer(minLength: 0)
                 }
                 Spacer()
@@ -248,83 +244,49 @@ struct FloatingTimerView: View {
             }
     }
 
-    private func hoverControls(height: CGFloat) -> some View {
-        let size = max(18, min(28, height * 0.2))
+    /// 조작 캡슐 하나: ‹ · 랩 · 다음 단계 · 재생/일시정지 · 정지 · ⋯ · ›
+    /// 창이 좁으면 덜 중요한 것부터 뺀다(재생/일시정지와 ⋯는 늘 남는다).
+    private func controlBar(size: CGSize) -> some View {
+        let s = max(16, min(26, size.height * 0.22))
         let session = item?.session
+        let stacked = group.timerIDs.count > 1
+        // (표시 순서, 남길 우선순위, 버튼)
+        var entries: [(order: Int, priority: Int, button: BarButton)] = []
+        if stacked {
+            entries.append((0, 2, BarButton("chevron.left", "Previous Timer") { windows.page(group, by: -1) }))
+            entries.append((9, 2, BarButton("chevron.right", "Next Timer") { windows.page(group, by: 1) }))
+        }
+        if let session {
+            if session.isStopwatch && session.isRunning {
+                entries.append((2, 5, BarButton("flag", "Lap") { controller.lap(item?.id) }))
+            }
+            if session.plan != nil && !session.isFinished {
+                entries.append((3, 4, BarButton("forward.end", "Skip Step") { controller.skipStep(item?.id) }))
+            }
+            if session.isFinished {
+                entries.append((4, 0, BarButton("arrow.counterclockwise", "Restart") { controller.restart(item?.id) }))
+            } else {
+                entries.append((4, 0, BarButton(session.isPaused ? "play.fill" : "pause.fill",
+                                                session.isPaused ? "Resume" : "Pause") { controller.togglePause(item?.id) }))
+            }
+            entries.append((5, 3, BarButton("stop.fill", "Stop") { controller.stop(item?.id) }))
+        } else {
+            entries.append((4, 0, BarButton("plus", "New Timer") { beginInput("") }))
+        }
+        entries.append((8, 1, BarButton("ellipsis", "More") { windows.showMenu(group) }))
+        let fits = max(2, Int((size.width - 24) / (s + 4)))
+        let kept = entries.sorted { $0.priority < $1.priority }.prefix(fits).sorted { $0.order < $1.order }
         return VStack {
-            Spacer()
-            HStack(spacing: 6) {
-                Spacer()
-                if let session {
-                    if session.isStopwatch && session.isRunning {
-                        glassButton("flag", size: size, label: "Lap") { controller.lap(item?.id) }
-                    }
-                    if session.plan != nil && !session.isFinished {
-                        glassButton("forward.end", size: size, label: "Skip Step") { controller.skipStep(item?.id) }
-                    }
-                    if !session.isFinished {
-                        glassButton(session.isPaused ? "play.fill" : "pause.fill", size: size,
-                                    label: session.isPaused ? "Resume" : "Pause") { controller.togglePause(item?.id) }
-                    } else {
-                        glassButton("arrow.counterclockwise", size: size, label: "Restart") { controller.restart(item?.id) }
-                    }
-                    glassButton("xmark", size: size, label: "Stop") { controller.stop(item?.id) }
-                } else {
-                    glassButton("plus", size: size, label: "New Timer") { beginInput("") }
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                ForEach(kept, id: \.button.symbol) { entry in
+                    BarButtonView(button: entry.button, size: s)
                 }
             }
-            .padding(height * 0.08)
+            .padding(3)
+            .glassEffect(.regular, in: Capsule())
+            .padding(.bottom, max(3, size.height * 0.05))
         }
-    }
-
-    /// 좌우 가장자리의 ‹ ›. 쌓인 타이머가 있을 때 마우스를 올리면 보인다.
-    private func pageArrows(height: CGFloat) -> some View {
-        let size = max(18, min(26, height * 0.18))
-        return HStack {
-            glassButton("chevron.left", size: size, label: "Previous Timer") { windows.page(group, by: -1) }
-            Spacer()
-            glassButton("chevron.right", size: size, label: "Next Timer") { windows.page(group, by: 1) }
-        }
-        .padding(.horizontal, max(4, height * 0.06))
-    }
-
-    /// 위쪽 오른쪽: 새 타이머, 분리, 불투명도, 항상 위에. 마우스를 올렸을 때만 보인다.
-    private func windowControls(height: CGFloat) -> some View {
-        let size = max(18, min(26, height * 0.18))
-        return VStack {
-            HStack(spacing: 6) {
-                Spacer()
-                if item != nil {
-                    glassButton("plus", size: size, label: "New Timer") { beginInput("") }
-                }
-                if group.timerIDs.count > 1 {
-                    glassButton("rectangle.on.rectangle", size: size,
-                                label: "Move to New Window (or ⌥-drag)") { windows.detachCurrent(group) }
-                }
-                OpacityButton(settings: settings, ui: ui, size: size)
-                glassButton(settings.alwaysOnTop ? "pin.fill" : "pin.slash", size: size,
-                            label: settings.alwaysOnTop ? "Keep on Top: On" : "Keep on Top: Off") {
-                    settings.alwaysOnTop.toggle()
-                }
-            }
-            .padding(height * 0.08)
-            Spacer()
-        }
-    }
-
-    /// 아이콘은 강조색 없이 무채색. 켜짐/꺼짐은 채워진 아이콘으로 구분한다.
-    private func glassButton(_ symbol: String, size: CGFloat, label: LocalizedStringKey,
-                             action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: size, height: size)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .help(Text(label))
-        .accessibilityLabel(Text(label))
     }
 
     // MARK: Actions
@@ -399,31 +361,35 @@ struct FloatingTimerView: View {
     }
 }
 
-/// 불투명도 버튼. 누르면 작은 슬라이더가 뜬다. ⌥ + 스크롤로도 바꿀 수 있다.
-private struct OpacityButton: View {
-    @Bindable var settings: AppSettings
-    @Bindable var ui: FloatingUIState
+/// 조작 캡슐의 버튼 하나.
+private struct BarButton {
+    let symbol: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+    init(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.label = label
+        self.action = action
+    }
+}
+
+private struct BarButtonView: View {
+    let button: BarButton
     let size: CGFloat
+    @State private var hovering = false
 
     var body: some View {
-        Button { ui.showingOpacity.toggle() } label: {
-            Image(systemName: "circle.lefthalf.filled")
-                .font(.system(size: size * 0.45, weight: .semibold))
+        Button(action: button.action) {
+            Image(systemName: button.symbol)
+                .font(.system(size: size * 0.44, weight: .semibold))
+                .foregroundStyle(.primary)
                 .frame(width: size, height: size)
+                .background(Circle().fill(Color.primary.opacity(hovering ? 0.12 : 0)))
+                .contentShape(Circle())
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .help(Text("Opacity"))
-        .accessibilityLabel(Text("Opacity"))
-        .popover(isPresented: $ui.showingOpacity, arrowEdge: .bottom) {
-            HStack(spacing: 8) {
-                Image(systemName: "circle.dotted").foregroundStyle(.secondary)
-                Slider(value: $settings.windowOpacity, in: 0.2...1)
-                    .frame(width: 140)
-                    .accessibilityLabel(Text("Opacity"))
-                Image(systemName: "circle.fill").foregroundStyle(.secondary)
-            }
-            .padding(12)
-        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(Text(button.label))
+        .accessibilityLabel(Text(button.label))
     }
 }

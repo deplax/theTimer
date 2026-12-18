@@ -15,7 +15,7 @@ struct TimerVisual: View {
     private var style: VisualStyle { settings.visualStyle }
     private var small: Bool { settings.showDigitsWithVisual && style.canShowSmallDigits }
     private var color: Color { presentation.tone.color(settings, tint: presentation.tint) }
-    private var strongShadow: Bool { settings.theme == .digitsOnly }
+    private var strongShadow: Bool { settings.digitsNeedShadow }
     private var h: CGFloat { size.height }
     private var hasLabel: Bool {
         h >= 64 && (presentation.name != nil || presentation.stepLabel != nil || presentation.lapCount > 0)
@@ -81,8 +81,10 @@ struct TimerVisual: View {
         }
     }
 
+    /// 글자 크기 설정을 곱한다. 창 높이를 넘지는 않는다.
     private func digits(size: CGFloat) -> some View {
-        TimerDigits(presentation: presentation, settings: settings, size: size,
+        TimerDigits(presentation: presentation, settings: settings,
+                    size: VisualLayout.scaled(size, height: h, settings: settings),
                     onGlass: settings.theme.isGlass, strongShadow: strongShadow, hasGraphic: style != .digits)
     }
 }
@@ -233,19 +235,24 @@ enum VisualLayout {
     static let digitsScale: CGFloat = 0.86
     static let digitsInset: CGFloat = 0.1
 
+    /// 글자 크기 설정을 곱한 크기. 창 높이의 95%를 넘지 않는다.
+    static func scaled(_ size: CGFloat, height h: CGFloat, settings: AppSettings) -> CGFloat {
+        min(size * CGFloat(settings.textScale), h * 0.95)
+    }
+
     static func minWidth(_ style: VisualStyle, height h: CGFloat, text: String, settings: AppSettings) -> CGFloat {
         let small = settings.showDigitsWithVisual && style.canShowSmallDigits
         switch style {
         case .digits:
-            return textWidth(text, size: h * digitsScale, settings: settings) + h * digitsInset * 2 + 4
+            return textWidth(text, size: scaled(h * digitsScale, height: h, settings: settings), settings: settings) + h * digitsInset * 2 + 4
         case .ringDigits:
             return h
         case .ring, .pie:
-            return small ? h * 0.78 + h * 0.1 + textWidth(text, size: h * 0.46, settings: settings) + h * 0.3 : h
+            return small ? h * 0.78 + h * 0.1 + textWidth(text, size: scaled(h * 0.46, height: h, settings: settings), settings: settings) + h * 0.3 : h
         case .bar:
-            return max(h * 1.6, small ? textWidth(text, size: h * 0.44, settings: settings) + h * 0.3 : 0)
+            return max(h * 1.6, small ? textWidth(text, size: scaled(h * 0.44, height: h, settings: settings), settings: settings) + h * 0.3 : 0)
         case .water:
-            return max(h, small ? textWidth(text, size: h * 0.56, settings: settings) + h * 0.3 : 0)
+            return max(h, small ? textWidth(text, size: scaled(h * 0.56, height: h, settings: settings), settings: settings) + h * 0.3 : 0)
         }
     }
 

@@ -114,15 +114,19 @@ enum TimerMenu {
         pin.isEnabled = floatingEnabled
         menu.addItem(pin)
 
-        let opacity = NSMenu()
-        for value in [1.0, 0.85, 0.7, 0.55, 0.4] {
-            let entry = item("\(Int(value * 100))%", symbol: nil) { settings.windowOpacity = value }
-            entry.state = abs(settings.windowOpacity - value) < 0.026 ? .on : .off
-            opacity.addItem(entry)
+        // 배경 진하기·글자 크기: 메뉴 안에서 바로 끄는 슬라이더
+        if floatingEnabled {
+            menu.addItem(.separator())
+            menu.addItem(MenuSlider.item(title: String(localized: "Background"), low: "circle.dotted", high: "circle.fill",
+                                         range: 0...1, value: settings.backgroundStrength) {
+                settings.backgroundStrength = $0
+            })
+            menu.addItem(MenuSlider.item(title: String(localized: "Text Size"), low: "textformat.size.smaller",
+                                         high: "textformat.size.larger", range: 0.7...1.3, value: settings.textScale) {
+                settings.textScale = $0
+            })
+            menu.addItem(.separator())
         }
-        let opacityItem = submenu(String(localized: "Opacity"), symbol: "circle.lefthalf.filled", opacity)
-        opacityItem.isEnabled = floatingEnabled
-        menu.addItem(opacityItem)
 
         if let group {
             let size = NSMenu()
@@ -257,4 +261,54 @@ final class MenuAction: NSObject {
     private let handler: @MainActor () -> Void
     init(_ handler: @escaping @MainActor () -> Void) { self.handler = handler }
     @objc func fire() { handler() }
+}
+
+/// 메뉴 안의 슬라이더 한 줄: 제목, 작은 아이콘 — 슬라이더 — 큰 아이콘. 끄는 동안 바로 반영된다.
+final class MenuSlider: NSView {
+    private let onChange: (Double) -> Void
+
+    static func item(title: String, low: String, high: String, range: ClosedRange<Double>, value: Double,
+                     onChange: @escaping (Double) -> Void) -> NSMenuItem {
+        let entry = NSMenuItem()
+        entry.view = MenuSlider(title: title, low: low, high: high, range: range, value: value, onChange: onChange)
+        return entry
+    }
+
+    private init(title: String, low: String, high: String, range: ClosedRange<Double>, value: Double,
+                 onChange: @escaping (Double) -> Void) {
+        self.onChange = onChange
+        super.init(frame: NSRect(x: 0, y: 0, width: 240, height: 46))
+        let label = NSTextField(labelWithString: title)
+        label.font = .menuFont(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        let slider = NSSlider(value: value, minValue: range.lowerBound, maxValue: range.upperBound,
+                              target: self, action: #selector(changed(_:)))
+        slider.isContinuous = true
+        slider.controlSize = .small
+        let lowIcon = NSImageView(image: NSImage(systemSymbolName: low, accessibilityDescription: nil) ?? NSImage())
+        let highIcon = NSImageView(image: NSImage(systemSymbolName: high, accessibilityDescription: nil) ?? NSImage())
+        for icon in [lowIcon, highIcon] {
+            icon.contentTintColor = .secondaryLabelColor
+            icon.symbolConfiguration = .init(pointSize: 11, weight: .regular)
+        }
+        slider.setAccessibilityLabel(title)
+        let row = NSStackView(views: [lowIcon, slider, highIcon])
+        row.spacing = 6
+        let column = NSStackView(views: [label, row])
+        column.orientation = .vertical
+        column.alignment = .leading
+        column.spacing = 2
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        NSLayoutConstraint.activate([
+            column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            column.centerYAnchor.constraint(equalTo: centerYAnchor),
+            row.widthAnchor.constraint(equalTo: column.widthAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func changed(_ sender: NSSlider) { onChange(sender.doubleValue) }
 }

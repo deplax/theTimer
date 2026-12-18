@@ -81,7 +81,7 @@ final class WindowCoordinator {
         let alive = Set(ids)
         let show = settings.showFloatingWindow && !settings.focusFilterHideFloating
         let onTop = settings.alwaysOnTop
-        let opacity = settings.windowOpacity
+        let background = settings.backgroundStrength
         let theme = settings.theme
         let placement = settings.newTimerPlacement
 
@@ -137,9 +137,10 @@ final class WindowCoordinator {
             if show {
                 let panel = group.panel ?? makePanel(group)
                 panel.level = onTop ? .floating : .normal
-                panel.alphaValue = max(0.2, min(1, opacity))
-                // "숫자만"은 창 그림자가 숫자 모양을 따라 번지므로 끈다(숫자 자체에 그림자가 있다).
-                panel.hasShadow = theme != .digitsOnly
+                // 투명도는 창 전체가 아니라 배경에만 건다(숫자는 늘 또렷하게).
+                panel.alphaValue = 1
+                // 바탕이 거의 없으면 창 그림자가 숫자 모양을 따라 번지므로 끈다(숫자 자체에 그림자가 있다).
+                panel.hasShadow = theme.isGlass || background >= 0.3
                 panel.invalidateShadow()
                 if !panel.isVisible {
                     panel.ensureOnScreen()
@@ -245,6 +246,14 @@ final class WindowCoordinator {
         movedPanel = panel
         panel.performDrag(with: event)
         return true
+    }
+
+    /// 조작 캡슐의 ⋯: 우클릭과 같은 메뉴를 마우스 위치에 띄운다.
+    func showMenu(_ group: FloatingGroup) {
+        guard let panel = group.panel, let view = panel.contentView else { return }
+        let menu = TimerMenu.build(.floating(group), controller: controller, settings: settings, windows: self)
+        let point = view.convert(panel.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        menu.popUp(positioning: nil, at: point, in: view)
     }
 
     /// 모든 창을 이 창 하나로 합친다.
@@ -371,7 +380,7 @@ final class WindowCoordinator {
 
     /// 모양·형식·글꼴이 바뀌면 모든 창을 맞춘다.
     private func styleChanged() {
-        _ = (settings.visualStyle, settings.showDigitsWithVisual, settings.timeFormat,
+        _ = (settings.visualStyle, settings.showDigitsWithVisual, settings.timeFormat, settings.textScale,
              settings.digitFont, settings.digitWeight)
         for group in groups {
             guard let panel = group.panel else { continue }
@@ -484,8 +493,7 @@ final class WindowCoordinator {
     }
 
     func stepOpacity(by delta: Double) {
-        let stepped = ((settings.windowOpacity + delta) * 20).rounded() / 20   // 5% 단위
-        settings.windowOpacity = min(1, max(0.2, stepped))
+        settings.backgroundStrength = ((settings.backgroundStrength + delta) * 20).rounded() / 20   // 5% 단위
     }
 
     /// 크기 메뉴: 높이를 정하고 폭은 모양 규칙대로.

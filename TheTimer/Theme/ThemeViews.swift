@@ -21,22 +21,32 @@ extension ThemeKind {
 /// - 유리 테마: 창이 활성일 때는 Liquid Glass. 비활성일 때 macOS는 유리를 납작한 회색으로 그리므로,
 ///   그때는 늘 활성 상태로 유지되는 블러(NSVisualEffectView)와 옅은 가장자리 빛으로 바꿔 그린다.
 /// - 숫자만: 바탕 없음. 클릭이 뒤로 새지 않게 거의 보이지 않는 막만 깐다.
+/// - strength: 배경 진하기(0~1). 유리에는 덧칠하는 양(어두운 화면은 검게, 밝은 화면은 희게), 나머지는 바탕의 진하기.
 struct ThemedBackground: ViewModifier {
     let theme: ThemeKind
     let cornerRadius: CGFloat
+    var strength: Double?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let resolved = theme.resolved(reduceTransparency: reduceTransparency)
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let level = strength ?? resolved.defaultBackground
+        // 클릭이 창 뒤로 새지 않을 만큼은 늘 남긴다.
+        let floor = 0.012
         Group {
             switch resolved {
             case .glassClear, .glassRegular:
+                let tint = (colorScheme == .dark ? Color.black : Color.white).opacity(level * 0.7)
                 if appearsActive {
-                    content.glassEffect(resolved == .glassClear ? .clear : .regular, in: shape)
+                    content
+                        .background(tint, in: shape)
+                        .glassEffect(resolved == .glassClear ? .clear : .regular, in: shape)
                 } else {
                     content
+                        .background(tint, in: shape)
                         .background {
                             VisualEffectBlur(cornerRadius: cornerRadius,
                                              alpha: resolved == .glassClear ? 0.55 : 1)
@@ -44,13 +54,13 @@ struct ThemedBackground: ViewModifier {
                         .overlay { GlassEdge(shape: shape) }
                 }
             case .digitsOnly:
-                content.background(Color.black.opacity(0.012), in: shape)
+                content.background(Color.black.opacity(max(floor, level * 0.75)), in: shape)
             case .solidDark:
-                content.background(Color(white: 0.11), in: shape)
+                content.background(Color(white: 0.11).opacity(max(floor, level)), in: shape)
             case .solidLight:
-                content.background(Color(white: 0.97), in: shape)
+                content.background(Color(white: 0.97).opacity(max(floor, level)), in: shape)
             case .system:
-                content.background(Color(nsColor: .windowBackgroundColor), in: shape)
+                content.background(Color(nsColor: .windowBackgroundColor).opacity(max(floor, level)), in: shape)
             }
         }
         .animation(.easeInOut(duration: 0.25), value: appearsActive)
@@ -115,8 +125,8 @@ struct ForcedColorScheme: ViewModifier {
 }
 
 extension View {
-    func themedBackground(_ theme: ThemeKind, cornerRadius: CGFloat) -> some View {
-        modifier(ThemedBackground(theme: theme, cornerRadius: cornerRadius))
+    func themedBackground(_ theme: ThemeKind, cornerRadius: CGFloat, strength: Double? = nil) -> some View {
+        modifier(ThemedBackground(theme: theme, cornerRadius: cornerRadius, strength: strength))
     }
 }
 
