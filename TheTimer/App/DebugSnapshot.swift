@@ -108,6 +108,19 @@ enum DebugVisualRender {
                 }
             }
         }
+        // 설정 첫 화면(타이머·알림은 만들지 않는다)
+        settings.theme = .glassClear
+        settings.visualStyle = .ring
+        settings.colorByTimeLeft = false
+        let basic = BasicSettings(settings: settings, preview: { _ in }, openDetails: {}, scrolls: false)
+            .frame(width: 560)
+            .background(Color(nsColor: .windowBackgroundColor))
+        let basicRenderer = ImageRenderer(content: basic)
+        basicRenderer.scale = 1
+        if let image = basicRenderer.nsImage, let tiff = image.tiffRepresentation,
+           let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+            try? png.write(to: dir.appendingPathComponent("settings-basic.png"))
+        }
         writeFormatSamples(to: dir)
         NSApp.terminate(nil)
     }

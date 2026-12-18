@@ -3,11 +3,30 @@ import SwiftUI
 import TimerCore
 import UniformTypeIdentifiers
 
-/// 설정 창. 탭: 일반 · 모양 · 숫자 형식 · 알림 · 타이머
+/// 설정 창.
+/// - 첫 화면(기본): 미리보기와 카드·칩으로 고르는 것만. 처음 쓰는 사람이 겁먹지 않게.
+/// - 세부 설정: 탭(일반 · 모양 · 숫자 형식 · 알림 · 타이머)
 struct SettingsView: View {
     @Bindable var settings: AppSettings
     let controller: TimerController
     let windows: WindowCoordinator
+    @State private var showDetails = false
+
+    var body: some View {
+        NavigationStack {
+            BasicSettings(settings: settings, preview: { controller.alerts.preview($0) }) { showDetails = true }
+                .navigationDestination(isPresented: $showDetails) {
+                    DetailSettings(settings: settings, controller: controller)
+                        .navigationTitle(Text("More Settings"))
+                }
+        }
+        .frame(width: 560, height: 680)
+    }
+}
+
+private struct DetailSettings: View {
+    @Bindable var settings: AppSettings
+    let controller: TimerController
 
     var body: some View {
         TabView {
@@ -17,7 +36,322 @@ struct SettingsView: View {
             Tab("Alerts", systemImage: "bell") { AlertsTab(settings: settings, controller: controller) }
             Tab("Timers", systemImage: "timer") { TimersTab(settings: settings) }
         }
-        .frame(width: 520, height: 600)
+    }
+}
+
+// MARK: - Basic
+
+/// 기본 설정: 고르면 바로 미리보기에 보인다. 글은 짧게, 대신 그림으로.
+struct BasicSettings: View {
+    @Bindable var settings: AppSettings
+    /// 소리 미리 듣기
+    let preview: (AlarmSound) -> Void
+    let openDetails: () -> Void
+    /// 화면 없이 그림으로 확인할 때는 스크롤 없이
+    var scrolls = true
+
+    var body: some View {
+        if scrolls {
+            ScrollView { content }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+            VStack(alignment: .leading, spacing: 22) {
+                SettingsPreview(settings: settings)
+                    .frame(height: 120)
+
+                section("Theme", systemImage: "paintpalette") {
+                    HStack(spacing: 10) {
+                        ForEach(ThemeKind.allCases) { theme in
+                            ThemeCard(theme: theme, selected: settings.theme == theme) { settings.theme = theme }
+                        }
+                    }
+                }
+
+                section("Style", systemImage: "circle.dashed") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                        ForEach(VisualStyle.allCases) { style in
+                            StyleCard(style: style, settings: settings, selected: settings.visualStyle == style) {
+                                settings.visualStyle = style
+                            }
+                        }
+                    }
+                    if settings.visualStyle.canShowSmallDigits {
+                        Toggle("Show small numbers too", isOn: $settings.showDigitsWithVisual)
+                            .toggleStyle(.switch).controlSize(.small)
+                    }
+                }
+
+                section("Numbers", systemImage: "textformat.123") {
+                    FlowLayout(spacing: 8) {
+                        ForEach(TimeFormat.presets) { preset in
+                            Chip(selected: settings.timeFormat.sameUnits(as: preset.format), help: preset.title) {
+                                var f = preset.format
+                                f.padLeading = settings.timeFormat.padLeading
+                                f.unitLabels = settings.timeFormat.unitLabels
+                                f.hideZeroLeading = settings.timeFormat.hideZeroLeading
+                                settings.timeFormat = f
+                            } label: {
+                                Text(verbatim: sample(preset.format)).monospacedDigit()
+                            }
+                        }
+                        Chip(selected: settings.timeFormat.padLeading, help: "Leading zero (01:00)") {
+                            settings.timeFormat.padLeading.toggle()
+                        } label: {
+                            Label { Text(verbatim: "01:00") } icon: { Image(systemName: "0.square") }
+                        }
+                    }
+                }
+
+                section("Look", systemImage: "slider.horizontal.3") {
+                    VStack(spacing: 10) {
+                        sliderRow("Background", low: "circle.dotted", high: "circle.fill",
+                                  value: $settings.backgroundStrength, range: 0...1)
+                        sliderRow("Text Size", low: "textformat.size.smaller", high: "textformat.size.larger",
+                                  value: $settings.textScale, range: 0.7...1.3)
+                        HStack(spacing: 8) {
+                            ForEach(AccentChoice.allCases) { choice in
+                                Button { settings.accent = choice } label: {
+                                    Circle().fill(choice.color)
+                                        .frame(width: 20, height: 20)
+                                        .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: settings.accent == choice ? 2 : 0))
+                                        .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+                                }
+                                .buttonStyle(.plain)
+                                .help(Text(choice.title))
+                                .accessibilityLabel(Text(choice.title))
+                            }
+                            Spacer()
+                            if !settings.looksDefault {
+                                Button("Reset to Default") { settings.resetLook() }
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+
+                section("Sound", systemImage: "speaker.wave.2") {
+                    FlowLayout(spacing: 8) {
+                        ForEach(AlarmSound.allCases.filter { $0 != .custom }) { sound in
+                            Chip(selected: settings.muted ? sound == .none : settings.sound == sound, help: sound.title) {
+                                settings.muted = false
+                                settings.sound = sound
+                                preview(sound)
+                            } label: {
+                                Label { Text(sound.title) } icon: { Image(systemName: Self.icon(sound)) }
+                            }
+                        }
+                    }
+                }
+
+                Button(action: openDetails) {
+                    HStack {
+                        Image(systemName: "slider.vertical.3").font(.title3).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("More Settings").font(.body.weight(.medium))
+                            Text("Format details, alerts, presets, shortcuts, language")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    }
+                    .padding(12)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(20)
+    }
+
+    private static func icon(_ sound: AlarmSound) -> String {
+        switch sound {
+        case .none: "bell.slash"
+        case .chime: "bell"
+        case .bell: "bell.and.waves.left.and.right"
+        case .soft: "wind"
+        case .pulse: "waveform"
+        case .custom: "music.note"
+        }
+    }
+
+    private func sample(_ format: TimeFormat) -> String {
+        var f = format
+        f.padLeading = settings.timeFormat.padLeading
+        f.unitLabels = settings.timeFormat.unitLabels
+        return TimeFormatter.countdown(3930.25, format: f)
+    }
+
+    private func section(_ title: LocalizedStringKey, systemImage: String,
+                         @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func sliderRow(_ title: LocalizedStringKey, low: String, high: String, value: Binding<Double>,
+                           range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 8) {
+            Text(title).frame(width: 110, alignment: .leading)
+            Image(systemName: low).foregroundStyle(.secondary)
+            Slider(value: value, in: range).accessibilityLabel(Text(title))
+            Image(systemName: high).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// 테마 고르기: 그 테마로 칠한 작은 타이머.
+private struct ThemeCard: View {
+    let theme: ThemeKind
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    LinearGradient(colors: [.indigo.opacity(0.55), .teal.opacity(0.45), .orange.opacity(0.35)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Text(verbatim: "9:30")
+                        .font(.system(size: 15, weight: .light))
+                        .monospacedDigit()
+                        .shadow(color: theme == .digitsOnly ? .black.opacity(0.5) : .clear, radius: 2)
+                        .frame(width: 58, height: 30)
+                        .themedBackground(theme, cornerRadius: 10)
+                }
+                .frame(width: 72, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+                Text(theme.title).font(.caption2).lineLimit(1).foregroundStyle(selected ? .primary : .secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(theme.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// 모양 고르기: 실제 모양을 작게 그린 카드.
+private struct StyleCard: View {
+    let style: VisualStyle
+    let settings: AppSettings
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let session = TimerSession(status: .paused(remaining: 9 * 60 + 30), total: 25 * 60, canonical: "25m")
+        var p = TimerPresentation(item: TimerItem(machine: TimerMachine(session: session), startedAt: .now), now: .now,
+                                  alarming: false, format: settings.timeFormat, blinkColon: false,
+                                  showOvertime: false, colorByTimeLeft: false)
+        p.tone = .normal
+        let size = CGSize(width: 104, height: 52)
+        return Button(action: action) {
+            VStack(spacing: 5) {
+                TimerVisual(presentation: p, settings: settings, size: size, cornerRadius: 12,
+                            fractionAt: { _ in p.remainingFraction }, styleOverride: style, smallDigitsOverride: false)
+                    .frame(width: size.width, height: size.height)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+                    .allowsHitTesting(false)
+                Text(style.title).font(.caption2).lineLimit(1).foregroundStyle(selected ? .primary : .secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(style.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// 둥근 칩 하나. 고른 것은 강조색 테두리.
+private struct Chip<Label: View>: View {
+    let selected: Bool
+    var help: LocalizedStringResource? = nil
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    init(selected: Bool, help: LocalizedStringResource? = nil, action: @escaping () -> Void,
+         @ViewBuilder label: @escaping () -> Label) {
+        self.selected = selected
+        self.help = help
+        self.action = action
+        self.label = label
+    }
+
+    init(selected: Bool, help: LocalizedStringKey, action: @escaping () -> Void,
+         @ViewBuilder label: @escaping () -> Label) {
+        self.selected = selected
+        self.help = nil
+        self.action = action
+        self.label = label
+        self.helpKey = help
+    }
+
+    private var helpKey: LocalizedStringKey?
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .font(.callout)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.06), in: Capsule())
+                .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+    }
+
+    private var helpText: Text {
+        if let help { return Text(help) }
+        if let helpKey { return Text(helpKey) }
+        return Text(verbatim: "")
+    }
+}
+
+/// 칩을 줄 바꿈하며 늘어놓는다.
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += row + spacing
+                x = 0
+                row = 0
+            }
+            x += size.width + spacing
+            row = max(row, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += row + spacing
+                x = bounds.minX
+                row = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
     }
 }
 
@@ -125,7 +459,7 @@ private struct AppearanceTab: View {
                 Toggle("Show small numbers too", isOn: $settings.showDigitsWithVisual)
                     .disabled(!settings.visualStyle.canShowSmallDigits)
                 Toggle("Color by time left", isOn: $settings.colorByTimeLeft)
-                Text("Green until half the time is left, yellow until the last 20% or last minute, then red.")
+                Text("The shape slowly turns from sage to sand to coral. Numbers stay neutral until the last minute.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
