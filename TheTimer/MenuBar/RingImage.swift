@@ -30,4 +30,29 @@ enum RingImage {
         image.isTemplate = true
         return image
     }
+
+    /// 부채꼴: 남은 만큼 12시부터 채운 원
+    static func pie(progress: Double, faded: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let inset = rect.insetBy(dx: 2, dy: 2)
+            let center = NSPoint(x: inset.midX, y: inset.midY)
+            let alpha: CGFloat = faded ? 0.25 : 1
+            let outline = NSBezierPath(ovalIn: inset)
+            outline.lineWidth = 1.2
+            NSColor.black.withAlphaComponent(0.6 * alpha).setStroke()
+            outline.stroke()
+            let remaining = max(0, min(1, 1 - progress))
+            guard remaining > 0 else { return true }
+            let wedge = NSBezierPath()
+            wedge.move(to: center)
+            wedge.appendArc(withCenter: center, radius: inset.width / 2 - 1.5, startAngle: 90,
+                            endAngle: 90 - 360 * remaining, clockwise: true)
+            wedge.close()
+            NSColor.black.withAlphaComponent(alpha).setFill()
+            wedge.fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
 }

@@ -10,28 +10,41 @@ extension ThemeKind {
     /// 강제로 정할 색 모드. nil이면 시스템을 따른다.
     var forcedColorScheme: ColorScheme? {
         switch self {
-        case .solidDark: .dark
+        case .solidDark, .digitsOnly: .dark
         case .solidLight: .light
         default: nil
         }
     }
 }
 
-/// 테마에 맞는 바탕. 유리 테마는 Liquid Glass(`glassEffect`)를 쓴다. (이전 앱의 B9: 블러가 두 겹이던 문제)
+/// 테마에 맞는 바탕.
+/// - 유리 테마: 창이 활성일 때는 Liquid Glass. 비활성일 때 macOS는 유리를 납작한 회색으로 그리므로,
+///   그때는 늘 활성 상태로 유지되는 블러(NSVisualEffectView)와 옅은 가장자리 빛으로 바꿔 그린다.
+/// - 숫자만: 바탕 없음. 클릭이 뒤로 새지 않게 거의 보이지 않는 막만 깐다.
 struct ThemedBackground: ViewModifier {
     let theme: ThemeKind
     let cornerRadius: CGFloat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appearsActive) private var appearsActive
 
     func body(content: Content) -> some View {
         let resolved = theme.resolved(reduceTransparency: reduceTransparency)
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
             switch resolved {
-            case .glassClear:
-                content.glassEffect(.clear, in: shape)
-            case .glassRegular:
-                content.glassEffect(.regular, in: shape)
+            case .glassClear, .glassRegular:
+                if appearsActive {
+                    content.glassEffect(resolved == .glassClear ? .clear : .regular, in: shape)
+                } else {
+                    content
+                        .background {
+                            VisualEffectBlur(cornerRadius: cornerRadius,
+                                             alpha: resolved == .glassClear ? 0.55 : 1)
+                        }
+                        .overlay { GlassEdge(shape: shape) }
+                }
+            case .digitsOnly:
+                content.background(Color.black.opacity(0.012), in: shape)
             case .solidDark:
                 content.background(Color(white: 0.11), in: shape)
             case .solidLight:
@@ -40,7 +53,52 @@ struct ThemedBackground: ViewModifier {
                 content.background(Color(nsColor: .windowBackgroundColor), in: shape)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: appearsActive)
         .modifier(ForcedColorScheme(scheme: resolved.forcedColorScheme))
+    }
+}
+
+/// 비활성일 때 유리 대신 쓰는 블러. state를 .active로 고정해서 창이 비활성이어도 회색이 되지 않는다.
+struct VisualEffectBlur: NSViewRepresentable {
+    let cornerRadius: CGFloat
+    var alpha: CGFloat = 1
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .popover
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.alphaValue = alpha
+        view.maskImage = Self.mask(cornerRadius)
+    }
+
+    /// 둥근 모서리 마스크. 가운데는 늘어나고 모서리는 그대로인 이미지.
+    static func mask(_ radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
+}
+
+/// 유리처럼 보이게 하는 옅은 가장자리 빛. 위쪽이 조금 더 밝다.
+private struct GlassEdge<S: InsettableShape>: View {
+    let shape: S
+    var body: some View {
+        shape.strokeBorder(
+            LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.08), .white.opacity(0.18)],
+                           startPoint: .top, endPoint: .bottom),
+            lineWidth: 1)
+        .allowsHitTesting(false)
     }
 }
 
@@ -68,6 +126,14 @@ struct TimerDigits: View {
     let settings: AppSettings
     var size: CGFloat
     var onGlass: Bool
+    /// "숫자만" 테마: 바탕이 없으니 어떤 배경화면 위에서도 읽히게 그림자를 짙게 준다.
+    var strongShadow = false
+    /// 옆에 링·막대 같은 그림이 있으면 색은 그림이 맡고 숫자는 무채색으로 둔다.
+    var hasGraphic = true
+
+    private var shadowColor: Color {
+        strongShadow ? .black.opacity(0.6) : onGlass ? .black.opacity(0.18) : .clear
+    }
 
     @State private var blinkOn = true
 
@@ -77,10 +143,11 @@ struct TimerDigits: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.05)
-            .shadow(color: onGlass ? .black.opacity(0.18) : .clear, radius: 6, y: 1)
+            .shadow(color: shadowColor, radius: strongShadow ? 2 : 6, y: 1)
+            .shadow(color: strongShadow ? .black.opacity(0.45) : .clear, radius: 10)
             .opacity(presentation.blinking && !blinkOn ? 0.15 : 1)
-            .contentTransition(.numericText(countsDown: true))
-            .animation(.snappy(duration: 0.25), value: presentation.text)
+            .contentTransition(presentation.isFast ? .identity : .numericText(countsDown: !presentation.isStopwatch))
+            .animation(presentation.isFast ? nil : .snappy(duration: 0.25), value: presentation.text)
             .accessibilityLabel(presentation.accessibilityLabel)
             .task(id: presentation.blinking) {
                 blinkOn = true
@@ -92,15 +159,7 @@ struct TimerDigits: View {
             }
     }
 
-    private var color: Color {
-        switch presentation.tone {
-        case .normal: .primary
-        case .dimmed: .secondary
-        case .idle: Color.primary.opacity(0.28)
-        case .accent: settings.accent.color
-        case .rest: Color(nsColor: .systemTeal)
-        }
-    }
+    private var color: Color { presentation.digitColor(settings, hasGraphic: hasGraphic) }
 
     @ViewBuilder private var digits: some View {
         if presentation.colonDimmed {

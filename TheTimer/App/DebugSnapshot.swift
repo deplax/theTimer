@@ -1,5 +1,8 @@
 #if DEBUG
 import AppKit
+import SwiftUI
+import TimerCore
+import UserNotifications
 
 /// 개발용: `THETIMER_SNAPSHOT=1`로 실행하면 열린 창들을 PNG로 저장하고 종료한다.
 /// 저장 위치는 샌드박스 컨테이너의 tmp/snapshots. (유리 효과는 시스템이 합성하므로 찍히지 않는다)
@@ -32,6 +35,170 @@ enum DebugSnapshot {
             try? log.write(to: dir.appendingPathComponent("windows.txt"), atomically: true, encoding: .utf8)
             NSApp.terminate(nil)
         }
+    }
+}
+
+/// 개발용: `THETIMER_RENDER_VISUALS=1`로 실행하면 창을 띄우지 않고 모양별 그림을 PNG로 그린 뒤 종료한다.
+/// 결과: 샌드박스 컨테이너의 tmp/visuals/
+enum DebugVisualRender {
+    static var isRequested: Bool { ProcessInfo.processInfo.environment["THETIMER_RENDER_VISUALS"] == "1" }
+
+    static func run() {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("visuals")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let settings = AppSettings(defaults: UserDefaults(suiteName: "com.deplax.thetimer.render")!)
+        settings.theme = .solidDark
+        let session = TimerSession(status: .paused(remaining: 9 * 60 + 30), total: 25 * 60, canonical: "25m")
+        var p = TimerPresentation(item: TimerItem(machine: TimerMachine(session: session), startedAt: .now), now: .now,
+                                  alarming: false, format: .standard, blinkColon: false, showOvertime: false,
+                                  colorByTimeLeft: false)
+        p.tone = .normal
+        for small in [true, false] {
+            for style in VisualStyle.allCases {
+                settings.visualStyle = style
+                settings.showDigitsWithVisual = small
+                // 창 크기 규칙(VisualLayout)이 고르는 크기로 그린다.
+                let h: CGFloat = 110
+                let size = CGSize(width: VisualLayout.aspect(style, smallDigits: small && style.canShowSmallDigits).map { h * $0 }
+                                    ?? VisualLayout.minWidth(style, height: h, text: p.text, settings: settings), height: h)
+                let view = TimerVisual(presentation: p, settings: settings, size: size, cornerRadius: 30,
+                                       fractionAt: { _ in p.remainingFraction })
+                    .frame(width: size.width, height: size.height)
+                    .themedBackground(.solidDark, cornerRadius: 30)
+                    .environment(\.colorScheme, .dark)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                    try? png.write(to: dir.appendingPathComponent("\(small ? "a" : "b")-\(style.rawValue).png"))
+                }
+            }
+        }
+        for (name, image) in [("menubar-ring", RingImage.make(progress: 0.62, faded: false)),
+                              ("menubar-pie", RingImage.pie(progress: 0.62, faded: false))] {
+            let big = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+                NSColor.white.setFill(); rect.fill(); image.draw(in: rect); return true
+            }
+            if let tiff = big.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: dir.appendingPathComponent(name + ".png"))
+            }
+        }
+        // 남은 시간 색: 시작 · 절반 · 4/5 지점 · 마지막 1분
+        settings.colorByTimeLeft = true
+        for (i, remaining) in [1500.0, 750, 300, 42].enumerated() {
+            let session = TimerSession(status: .running(end: .now + remaining), total: 25 * 60, canonical: "25m")
+            let q = TimerPresentation(item: TimerItem(machine: TimerMachine(session: session), startedAt: .now), now: .now,
+                                      alarming: false, format: .standard, blinkColon: false, showOvertime: false,
+                                      colorByTimeLeft: true)
+            for style in [VisualStyle.ring, .digits, .bar] {
+                settings.visualStyle = style
+                settings.showDigitsWithVisual = true
+                let h: CGFloat = 110
+                let size = CGSize(width: VisualLayout.minWidth(style, height: h, text: q.text, settings: settings), height: h)
+                let view = TimerVisual(presentation: q, settings: settings, size: size, cornerRadius: 30,
+                                       fractionAt: { _ in q.remainingFraction })
+                    .frame(width: size.width, height: size.height)
+                    .themedBackground(.solidDark, cornerRadius: 30)
+                    .environment(\.colorScheme, .dark)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                    try? png.write(to: dir.appendingPathComponent("color-\(style.rawValue)-\(i).png"))
+                }
+            }
+        }
+        writeFormatSamples(to: dir)
+        NSApp.terminate(nil)
+    }
+
+    /// 형식 조합별 표시 예와 번역 몇 개를 텍스트로 남긴다.
+    private static func writeFormatSamples(to dir: URL) {
+        var out = ""
+        let values: [TimeInterval] = [59.4, 60, 570.25, 3930, 176_400]
+        for value in values {
+            out += "== " + String(value) + "\n"
+            for preset in TimeFormat.presets {
+                for (pad, labels) in [(false, false), (true, false), (false, true)] {
+                    var f = preset.format
+                    f.padLeading = pad
+                    f.unitLabels = labels
+                    let tag: String = preset.id + (pad ? " pad" : "") + (labels ? " labels" : "")
+                    let text: String = TimeFormatter.countdown(value, format: f)
+                    out += tag + ": " + text + "\n"
+                }
+            }
+        }
+        for lang in ["ko", "ja", "de", "zh-Hant"] {
+            if let path = Bundle.main.path(forResource: lang, ofType: "lproj"), let b = Bundle(path: path) {
+                out += "\(lang): " + ["Ring with Numbers Inside", "Color by time left", "Silent", "Stack in One Window"]
+                    .map { b.localizedString(forKey: $0, value: nil, table: nil) }.joined(separator: " | ") + "\n"
+            }
+        }
+        // ⌘W: 화면에 띄우지 않은 플로팅 패널에 키 이벤트를 넣어 숨기기 경로를 확인한다.
+        let panel = FloatingPanel()
+        var hidden = false
+        panel.onHide = { hidden = true }
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                        windowNumber: panel.windowNumber, context: nil, characters: "w",
+                                        charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13) {
+            panel.sendEvent(event)
+        }
+        out += "cmd-w hides: " + String(hidden) + "\n"
+        try? out.write(to: dir.appendingPathComponent("formats.txt"), atomically: true, encoding: .utf8)
+    }
+}
+
+/// 개발용: `THETIMER_NOTIFY_TEST=1`로 실행하면 화면 없이 알림 권한·예약·전달을 확인하고 결과를 남긴 뒤 종료한다.
+/// 결과: 샌드박스 컨테이너의 tmp/notify-test.txt
+final class DebugNotificationTest: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = DebugNotificationTest()
+    private var log = ""
+    private var presented = false
+
+    static var isRequested: Bool { ProcessInfo.processInfo.environment["THETIMER_NOTIFY_TEST"] == "1" }
+
+    func run() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        Task { @MainActor in
+            let before = await center.notificationSettings()
+            write("authorization=\(before.authorizationStatus.rawValue) (0 notDetermined, 1 denied, 2 authorized, 3 provisional)")
+            write("alert=\(before.alertSetting.rawValue) sound=\(before.soundSetting.rawValue) notificationCenter=\(before.notificationCenterSetting.rawValue) style=\(before.alertStyle.rawValue) (style 0 none, 1 banner, 2 alert)")
+            if before.authorizationStatus == .notDetermined {
+                let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+                write("requested authorization, granted=\(granted)")
+            }
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Time's up")
+            content.body = "The Timer — notification test"
+            content.sound = NotificationScheduler.notificationSound(.chime)
+            write("bundled sound found=\(Bundle.main.url(forResource: "Chime", withExtension: "wav") != nil)")
+            let request = UNNotificationRequest(identifier: "debug.notify-test", content: content,
+                                                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 2, repeats: false))
+            do {
+                try await center.add(request)
+                write("scheduled OK")
+            } catch {
+                write("schedule FAILED: \(error)")
+            }
+            try? await Task.sleep(for: .seconds(5))
+            let delivered = await center.deliveredNotifications().map(\.request.identifier)
+            let pending = await center.pendingNotificationRequests().map(\.identifier)
+            write("willPresent called=\(presented)")
+            write("delivered contains test=\(delivered.contains("debug.notify-test")) delivered=\(delivered) pending=\(pending)")
+            try? log.write(to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("notify-test.txt"),
+                           atomically: true, encoding: .utf8)
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func write(_ line: String) { log += line + "\n" }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run { presented = true }
+        return [.banner, .list, .sound]
     }
 }
 #endif
